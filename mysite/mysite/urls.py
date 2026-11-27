@@ -15,18 +15,10 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.contrib import admin
-from django.contrib.auth import views
 from django.urls import include, path
-from accounts.views import CreateUserView
 
 urlpatterns = [
     path('__debug__/', include("debug_toolbar.urls")),
-    path("admin/", admin.site.urls),
     path("task/", include("tasks.urls")),
-    path("login/", views.LoginView.as_view(next_page="task_list"), name="login"),
-    # TODO: TOPページを作成して、TOPページへのリダイレクトを設定する
-    path("logout/", views.LogoutView.as_view(next_page="task_list"), name="logout"),
-    path("signup/", CreateUserView.as_view(), name="signup"),
     path("__reload__/", include("django_browser_reload.urls")),
 ]

@@ -42,7 +42,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_extensions",
     "tasks",
-    "accounts",
     "tailwind",
     "tailwindcss",
     "django_browser_reload",

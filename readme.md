@@ -18,10 +18,7 @@ docker compose run web pip install -r requirements/requirements-dev.txt
 docker compose run web python mysite/manage.py migrate
 ```
 
-## 管理者ユーザー作成
-```shell
-docker compose run web python mysite/manage.py createsuperuser
-```
+[タスク一覧](http://127.0.0.1:8000/task/)を開くと、アカウント登録やログインなしでタスクを管理できます。
 
 ## ruffの実行（format）
 ```shell

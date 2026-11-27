@@ -1,4 +1,3 @@
-from django.contrib import auth
 from django.db import models
 
 from .statuses import STATUS_CHOICES
@@ -17,12 +16,16 @@ class Task(models.Model):
         to="auth.User",
         on_delete=models.PROTECT,
         related_name="created_user",
+        null=True,
+        blank=True,
     )
     limit_date = models.DateField(verbose_name="期限", blank=True, null=True)
     updated_user = models.ForeignKey(
         to="auth.User",
         on_delete=models.PROTECT,
         related_name="updated_user",
+        null=True,
+        blank=True,
     )
     created_at = models.DateTimeField(verbose_name="投稿日", auto_now_add=True)
     updated_at = models.DateTimeField(verbose_name="更新日", auto_now=True)

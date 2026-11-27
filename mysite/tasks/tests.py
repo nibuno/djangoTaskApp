@@ -1,20 +1,8 @@
 import json
 import pytest
 from django.urls import reverse
-from django.contrib.auth.models import User
 from .models import Task
 from datetime import date
-
-
-@pytest.fixture
-def user():
-    return User.objects.create_user(username="testuser", password="12345")
-
-
-@pytest.fixture
-def client(user, client):
-    client.force_login(user)
-    return client
 
 
 @pytest.mark.django_db
@@ -41,14 +29,20 @@ def test_create_task(client):
     assert task.content == "テストコンテンツ"
     assert task.limit_date == date(2024, 4, 23)
     assert task.status == 0
+    assert task.created_user_id is None
+    assert task.updated_user_id is None
+    assert client.get(reverse("task_detail", args=[task.pk])).status_code == 200
 
 
 @pytest.mark.django_db
-def test_edit_task(client):
+def test_edit_task(client, django_user_model):
     # arrange
     from .factories import TaskFactory
 
+    original_author = django_user_model.objects.create(username="original_author")
     task = TaskFactory(
+        created_user=original_author,
+        updated_user=original_author,
         title="編集前タイトル",
         content="編集前コンテンツ",
         limit_date=date(2024, 4, 23),
@@ -75,6 +69,8 @@ def test_edit_task(client):
     assert actual.content == "編集後コンテンツ"
     assert actual.limit_date == date(2024, 4, 24)
     assert actual.status == 1
+    assert actual.created_user_id == original_author.pk
+    assert actual.updated_user_id is None
 
 
 @pytest.mark.django_db
@@ -87,6 +83,7 @@ def test_delete_task(client):
     # act
     url = reverse("task_delete", kwargs={"pk": task.pk})
 
+    assert client.get(url).status_code == 405
     response = client.post(url)
 
     # assert
