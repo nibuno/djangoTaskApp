@@ -1,6 +1,7 @@
 import json
 import logging
 
+from django.db import transaction
 from django.http import JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -100,6 +101,54 @@ class TaskEditView(UpdateView):
 class TaskDetailView(DetailView):
     model = Task
     template_name = "task/task_detail.html"
+
+
+@require_http_methods(["POST"])
+@transaction.atomic
+def move_task(request, pk):
+    """指定されたカードの直前へ移動する。列の末尾では before を省略する。"""
+    try:
+        status = int(request.POST["status"]) if "status" in request.POST else None
+        before = int(request.POST["before"]) if request.POST.get("before") else None
+    except ValueError:
+        return JsonResponse({"error": "移動先が正しくありません。"}, status=400)
+    if status is not None and status not in dict(STATUS_CHOICES):
+        return JsonResponse({"error": "ステータスが正しくありません。"}, status=400)
+
+    # 表示されていないカードも含め、移動対象以外の相対順を保つ。
+    locked = Task.objects.select_for_update().only("pk", "order", "status").order_by("pk")
+    by_id = {task.pk: task for task in locked}
+    task = by_id.get(pk)
+    if task is None:
+        return JsonResponse({"error": "対象のタスクがありません。"}, status=404)
+    anchor = by_id.get(before)
+    if before is not None and (not anchor or (status is not None and anchor.status != status)):
+        return JsonResponse({"error": "移動先が変更されています。"}, status=409)
+    if before == pk:
+        return JsonResponse({"status": "success"})
+
+    others = (item for item in by_id.values() if item.pk != pk)
+    ordered = sorted(others, key=lambda item: (item.order, item.pk))
+    if anchor:
+        position = ordered.index(anchor)
+    elif status is None:
+        position = len(ordered)
+    else:
+        lane_ends = (i + 1 for i, item in enumerate(ordered) if item.status == status)
+        position = max(lane_ends, default=len(ordered))
+    ordered.insert(position, task)
+    if status is not None and task.status != status:
+        task.status = status
+        task.updated_user = None
+        task.save(update_fields=["status", "updated_at", "updated_user"])
+    changed = []
+    for index, item in enumerate(ordered):
+        if item.order != index:
+            item.order = index
+            changed.append(item)
+    if changed:
+        Task.objects.bulk_update(changed, ["order"])
+    return JsonResponse({"status": "success"})
 
 
 @require_http_methods(["POST"])

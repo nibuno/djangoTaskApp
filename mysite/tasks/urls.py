@@ -6,6 +6,7 @@ from .views import (
     TaskEditView,
     TaskDetailView,
     save_order,
+    move_task,
 )
 
 urlpatterns = [
@@ -15,4 +16,5 @@ urlpatterns = [
     path("edit/<int:pk>", TaskEditView.as_view(), name="task_edit"),
     path("detail/<int:pk>", TaskDetailView.as_view(), name="task_detail"),
     path("save_order/", save_order, name="save_order"),
+    path("<int:pk>/move/", move_task, name="task_move"),
 ]

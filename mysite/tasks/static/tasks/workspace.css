@@ -111,6 +111,40 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .due { gap: 5px; margin-top: 10px; color: var(--muted); background: #f2f4f1; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; }
 .due .icon { width: 13px; height: 13px; }
 .due.late { color: #954b33; background: #fcece4; }
+.card, .row-title { position: relative; }
+.card .key { padding-right: 24px; }
+.grip { display: inline-grid; width: 26px; height: 26px; place-items: center; cursor: grab; touch-action: none; color: #85968c; flex: 0 0 auto; }
+.grip::after { content: ""; width: 10px; height: 14px; background: radial-gradient(circle, currentColor 1.2px, transparent 1.4px) 0 0 / 5px 5px; }
+.card .grip { position: absolute; right: 7px; top: 7px; }
+.row-title { padding-left: 22px; }
+.row-title .grip { position: absolute; left: -6px; top: 0; }
+#task-workspace [data-id] { user-select: none; }
+.moving-ticket, .moving-ticket * { cursor: grabbing !important; }
+.drag-preview, .drag-preview * { pointer-events: none !important; }
+.drag-preview.card, .drag-preview.task-row {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 50;
+    margin: 0;
+    background: white;
+    border: 1px solid #8eb5a6;
+    border-radius: 9px;
+    box-shadow: 0 14px 28px #153f303d, 0 3px 7px #153f3026;
+    transform: rotate(-1.4deg) scale(1.025);
+    will-change: translate, transform;
+}
+#task-workspace .drag-slot {
+    border: 2px dashed var(--tone);
+    border-radius: 8px;
+    background: var(--tint);
+    box-shadow: none;
+}
+.drag-slot > * { visibility: hidden; }
+.card-stack:has([data-id]) .empty-lane { display: none; }
+.lane:has(.receiving) { outline: 2px solid var(--tone); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    .drag-preview.card, .drag-preview.task-row { transform: none; }
+}
 .list-panel, .sheet { background: white; border: 1px solid var(--line); border-radius: 14px; }
 .table-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(86px,18%) minmax(70px,17%); gap: 12px; align-items: center; padding: 12px 20px; }
 .table-heading { border-radius: 14px 14px 0 0; background: #eff2ef; color: var(--muted); font-size: 12px; font-weight: 650; }

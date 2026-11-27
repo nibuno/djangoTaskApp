@@ -40,7 +40,8 @@
 {% if filtered %}
 <div class="filter-summary">検索結果 {{ tasks|length }} 件 <a href="{% url 'task_list' %}{% if layout == 'list' %}?view=list{% endif %}">条件をクリア</a></div>
 {% endif %}
-<div id="task-workspace">
+<div id="board-message" class="notice" role="alert" hidden></div>
+<div id="task-workspace" data-csrf="{{ csrf_token }}">
 {% if layout == "board" %}
     <div class="lanes">
     {% for value, label, items in columns %}
@@ -48,9 +49,10 @@
             <header class="lane-header">
                 <span class="state-mark" aria-hidden="true"></span><h2 id="lane-{{ value }}">{{ label }}</h2><span class="count" aria-label="{{ items|length }}件">{{ items|length }}</span>
             </header>
-            <div class="card-stack">
+            <div class="card-stack" data-dropzone data-status="{{ value }}">
             {% for task in items %}
-                <article class="card">
+                <article class="card" data-move-url="{% url 'task_move' task.pk %}" data-id="{{ task.pk }}">
+                    <span class="grip" data-grip aria-hidden="true" title="ドラッグして移動"></span>
                     <a class="card-link" href="{% url 'task_detail' task.pk %}" draggable="false">
                         <span class="key">#{{ task.pk }}</span>
                         <h3>{{ task.title }}</h3>
@@ -70,10 +72,10 @@
     <div class="list-panel">
         <div class="task-table" role="table" aria-label="タスク一覧">
             <div class="table-row table-heading" role="row"><span role="columnheader">タスク</span><span role="columnheader">ステータス</span><span role="columnheader">期限</span></div>
-            <div role="rowgroup">
+            <div role="rowgroup" data-dropzone>
             {% for task in tasks %}
-            <div role="row" class="table-row task-row state-{{ task.status }}">
-                <span class="row-title" role="cell"><span class="key">#{{ task.pk }}</span><a href="{% url 'task_detail' task.pk %}" draggable="false">{{ task.title }}</a></span>
+            <div role="row" class="table-row task-row state-{{ task.status }}" data-move-url="{% url 'task_move' task.pk %}" data-id="{{ task.pk }}">
+                <span class="row-title" role="cell"><span class="grip" data-grip aria-hidden="true" title="ドラッグして移動"></span><span class="key">#{{ task.pk }}</span><a href="{% url 'task_detail' task.pk %}" draggable="false">{{ task.title }}</a></span>
                 <span role="cell"><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span></span>
                 <span role="cell" class="row-date {% if task.status != 2 and task.limit_date and task.limit_date < today %}late{% endif %}">{{ task.limit_date|date:"Y/m/d"|default:"—" }}</span>
             </div>

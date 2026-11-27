@@ -123,6 +123,27 @@ def test_switch_layout_keeps_filter(client):
 
 
 @pytest.mark.django_db
+def test_board_move_preserves_hidden_tasks_and_rejects_stale_target(client):
+    from .factories import TaskFactory
+
+    moving = TaskFactory(status=0, order=0)
+    hidden = TaskFactory(status=1, order=1)
+    target = TaskFactory(status=1, order=2)
+    url = reverse("task_move", args=[moving.pk])
+    assert client.post(url, {"status": 1, "before": target.pk}).status_code == 200
+    moving.refresh_from_db()
+    assert moving.status == 1
+    assert list(Task.objects.order_by("order")) == [hidden, moving, target]
+    assert client.post(url, {"status": 0, "before": target.pk}).status_code == 409
+    moving.refresh_from_db()
+    assert moving.status == 1
+    assert client.post(url, {"status": 2}).status_code == 200
+    moving.refresh_from_db()
+    assert moving.status == 2
+    assert list(Task.objects.order_by("order")) == [hidden, target, moving]
+
+
+@pytest.mark.django_db
 def test_save_order(client):
     """並び順が適切に保存されることを確認する
 
