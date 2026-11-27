@@ -1,34 +1,28 @@
 {% extends "base.html" %}
-
-{% block title %}Task詳細{% endblock %}
+{% block title %}{{ task.title }}{% endblock %}
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Task Detail</h1>
-    <ul class="mb-4">
-        {# FIXME: テキストをModelから出力できないか調べる（表記揺れを防ぐために） #}
-        <li class="mb-2">タイトル: {{ task.title }}</li>
-        {# NOTE: break-wordsだけでは開業できないので、whitespace-pre-wrapを指定している #}
-        {#       https://zenn.dev/maztak/articles/7ec72edecfacd3 #}
-        <li class="mb-2 break-words whitespace-pre-wrap">本文: {{ task.content }}</li>
-        <li class="mb-2">期限: {% if task.limit_date == None %}(未設定){% else %}{{ task.limit_date }}{% endif %}</li>
-        <li class="mb-2">作成日時: {{ task.created_at }}</li>
-        <li class="mb-2">更新日時: {{ task.updated_at }}</li>
-        <li class="mb-4">
-            <a class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" href="{% url 'task_edit' task.id %}">編集</a>
-        </li>
-        {# FIXME: 削除ボタンだけ若干サイズが異なるので修正 #}
-        <li class="mb-4">
-            <form action="{% url 'task_delete' task.id %}" method="post">
-                {% csrf_token %}
-                <button class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded transition duration-300 ease-in-out" type="submit" onclick="return confirm('本当に削除しますか？（この操作は取り消せません）')">削除</button>
-            </form>
-        </li>
-        <li class="mb-4">
-            <a class="bg-gray-400 text-white font-bold rounded hover:bg-gray-700 transition duration-300 ease-in-out py-2 px-4" href="{% url 'task_list' %}">
-                戻る
-            </a>
-        </li>
-    </ul>
-
+<div class="editor">
+    <a class="back" href="{% url 'task_list' %}">{% include "task/icon.html" with name="back" %}マイタスク</a>
+    <article class="sheet">
+        <header class="sheet-head">
+            <div class="detail-meta"><span class="key">#{{ task.pk }}</span><span class="pill state-{{ task.status }}"><i class="state-mark"></i>{{ task.get_status_display }}</span></div>
+            <h1>{{ task.title }}</h1>
+        </header>
+        <div class="detail-body">
+            <h2>本文</h2>
+            <p class="description">{{ task.content|default:"未入力" }}</p>
+            <dl class="properties">
+                <dt>期限</dt><dd>{{ task.limit_date|date:"Y年n月j日"|default:"未設定" }}</dd>
+                <dt>作成日時</dt><dd>{{ task.created_at|date:"Y/m/d H:i" }}</dd>
+                <dt>更新日時</dt><dd>{{ task.updated_at|date:"Y/m/d H:i" }}</dd>
+            </dl>
+            <div class="detail-actions">
+                <form action="{% url 'task_delete' task.pk %}" method="post" onsubmit="return confirm('このタスクを削除しますか？')">
+                    {% csrf_token %}<button type="submit" class="button danger">削除</button>
+                </form>
+                <a class="button primary" href="{% url 'task_edit' task.pk %}">{% include "task/icon.html" with name="edit" %}編集</a>
+            </div>
+        </div>
+    </article>
 </div>
 {% endblock %}

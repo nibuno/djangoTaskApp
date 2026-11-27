@@ -93,29 +93,33 @@ def test_delete_task(client):
 
 
 @pytest.mark.django_db
-def test_first_list_view(client):
-    # arrange
+def test_board_groups_tasks_in_status_order(client):
     from .factories import TaskFactory
 
-    task1 = TaskFactory(
-        status=0,
-    )
-    task2 = TaskFactory(
-        status=1,
-    )
-    TaskFactory(
-        status=2,
-    )
+    pending = TaskFactory(status=0)
+    active = TaskFactory(status=1)
+    done = TaskFactory(status=2)
+    response = client.get(reverse("task_list"))
+    assert response.context["columns"] == [
+        (0, "まだ", [pending]),
+        (1, "ぼちぼち", [active]),
+        (2, "おわった", [done]),
+    ]
 
-    # act
-    url = reverse("task_list")
-    response = client.get(url)
 
-    # assert
-    assert response.status_code == 200
-    assert len(response.context["tasks"]) == 2
-    assert response.context["tasks"][0] == task1
-    assert response.context["tasks"][1] == task2
+@pytest.mark.django_db
+def test_switch_layout_keeps_filter(client):
+    from .factories import TaskFactory
+
+    match = TaskFactory(title="調査", status=1)
+    TaskFactory(title="別件", status=1)
+    response = client.get(reverse("task_list"), {"title": "調査", "status": ["0", "1"]})
+    listing = client.get(response.context["list_url"])
+    assert listing.context["layout"] == "list"
+    assert list(listing.context["tasks"]) == [match]
+    board = client.get(listing.context["board_url"])
+    assert board.context["layout"] == "board"
+    assert list(board.context["tasks"]) == [match]
 
 
 @pytest.mark.django_db

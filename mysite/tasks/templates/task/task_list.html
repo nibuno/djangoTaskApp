@@ -1,77 +1,86 @@
 {% extends "base.html" %}
-
-{% block title %}Task一覧{% endblock %}
+{% load static %}
+{% block scripts %}<script src="{% static 'tasks/board.js' %}" defer></script>{% endblock %}
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Task List</h1>
-    <form method="get" action="{% url 'task_list' %}" class="mb-6 flex flex-wrap items-center">
-        <div class="flex-grow px-2 mb-4">
-            {{ search_form.title.label_tag }}
-            {{ search_form.title }}
+<section class="cover" aria-labelledby="board-title">
+    <div class="cover-text">
+        <div class="cover-date">{% include "task/icon.html" with name="calendar" %}{{ today|date:"Y年n月j日" }}</div>
+        <h1 id="board-title">マイタスク</h1>
+    </div>
+    <div class="cover-art" aria-hidden="true">
+        <div class="contours"></div>
+        <div class="paper paper-back"><i></i><b></b><b></b></div>
+        <div class="paper paper-front"><i></i><b></b><b></b>{% include "task/icon.html" with name="board" %}</div>
+    </div>
+</section>
+
+<div class="toolbar">
+    <nav class="switcher" aria-label="表示形式">
+        <a href="{{ board_url }}" {% if layout == "board" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="board" %}ボード</a>
+        <a href="{{ list_url }}" {% if layout == "list" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="list" %}一覧</a>
+    </nav>
+    <form class="search-tools" method="get" action="{% url 'task_list' %}">
+        {% if layout == "list" %}<input type="hidden" name="view" value="list">{% endif %}
+        <div class="search-box">
+            <button type="submit" aria-label="タイトルで検索">{% include "task/icon.html" with name="search" %}</button>
+            <input type="search" name="title" aria-label="タイトルで検索" placeholder="タイトルで検索" value="{{ search_form.title.value|default_if_none:'' }}">
         </div>
-        <div class="flex-grow px-2 mb-4">
-            {{ search_form.content.label_tag }}
-            {{ search_form.content }}
-        </div>
-        <div class="flex-grow px-2 mb-4">
-            {{ search_form.status.label_tag }}
-            {{ search_form.status }}
-        </div>
-        <div class="flex-grow px-2 mb-4">
-            {{ search_form.limit_date.label_tag }}
-            {{ search_form.limit_date }}
-        </div>
-        <div class="px-2 mb-4">
-            <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-                検索
-            </button>
-        </div>
+        <details class="filter" {% if search_form.errors %}open{% endif %}>
+            <summary class="button secondary">{% include "task/icon.html" with name="filter" %}絞り込み{% if search_form.content.value or search_form.status.value or search_form.limit_date.value %}<span class="active-dot"></span>{% endif %}</summary>
+            <div class="filter-panel">
+                <label class="field">{{ search_form.content.label }}{{ search_form.content }}</label>
+                <fieldset class="status-filter"><legend>ステータス</legend>{{ search_form.status }}</fieldset>
+                <label class="field">期限（指定日まで）{{ search_form.limit_date }}</label>
+                {{ search_form.errors }}
+                <button type="submit" class="button primary">適用</button>
+            </div>
+        </details>
     </form>
-    <ul id="items" class="mb-4">
-        {% for task in tasks %}
-            <li id="{{ task.id }}" class="mb-4 sort-order-{{ task.order }}">
-                <a href="{% url 'task_detail' task.id %}" class="text-blue-500 hover:text-blue-700">{{ task.title }}</a>
-                {% if task.get_status_display == "まだ" %}
-                    <div class="text-sm bg-mada text-white font-bold py-1 px-3 rounded w-20 text-center">{{ task.get_status_display }}</div>
-                {% elif task.get_status_display == "ぼちぼち" %}
-                    <div class="text-sm bg-botiboti text-white font-bold py-1 px-3 rounded w-20 text-center">{{ task.get_status_display }}</div>
-                {% elif task.get_status_display == "おわった" %}
-                    <div class="text-sm bg-owatta text-white font-bold py-1 px-3 rounded w-20 text-center">{{ task.get_status_display }}</div>
-                {% endif %}
-            </li>
-        {% endfor %}
-    </ul>
-    {% if tasks|length == 0 %}
-        <p>Taskはありません</p>
-    {% endif %}
 </div>
-{# FIXME: CDNからの移行 #}
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
-
-<script>
-    const el = document.getElementById('items');
-
-    const sortable = new Sortable(el, {
-        animation: 150,
-        ghostClass: 'blue-background-class',
-
-        onEnd: function () {
-            {# 並び替えた番号順のidを保持する配列 #}
-            const sortedTaskIds = [];
-            const items = document.getElementById("items").children;
-            for (let i = 0; i < items.length; i++) {
-                sortedTaskIds.push(items[i].id);
-            }
-            fetch("{% url "save_order" %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": "{{ csrf_token }}"
-                },
-                body: JSON.stringify(sortedTaskIds),
-            });
-        }
-    });
-
-</script>
+{% if filtered %}
+<div class="filter-summary">検索結果 {{ tasks|length }} 件 <a href="{% url 'task_list' %}{% if layout == 'list' %}?view=list{% endif %}">条件をクリア</a></div>
+{% endif %}
+<div id="task-workspace">
+{% if layout == "board" %}
+    <div class="lanes">
+    {% for value, label, items in columns %}
+        <section class="lane state-{{ value }}" aria-labelledby="lane-{{ value }}">
+            <header class="lane-header">
+                <span class="state-mark" aria-hidden="true"></span><h2 id="lane-{{ value }}">{{ label }}</h2><span class="count" aria-label="{{ items|length }}件">{{ items|length }}</span>
+            </header>
+            <div class="card-stack">
+            {% for task in items %}
+                <article class="card">
+                    <a class="card-link" href="{% url 'task_detail' task.pk %}" draggable="false">
+                        <span class="key">#{{ task.pk }}</span>
+                        <h3>{{ task.title }}</h3>
+                        {% if task.content %}<p class="excerpt">{{ task.content|truncatechars:96 }}</p>{% endif %}
+                        {% if task.limit_date %}<span class="due {% if task.status != 2 and task.limit_date < today %}late{% endif %}">{% include "task/icon.html" with name="calendar" %}{{ task.limit_date|date:"n/j" }}{% if task.status != 2 and task.limit_date < today %} · 期限超過{% endif %}</span>{% endif %}
+                    </a>
+                </article>
+            {% empty %}
+                <div class="empty-lane"><span class="empty-cards" aria-hidden="true"></span><span>{% if filtered %}該当するタスクはありません{% else %}タスクはありません{% endif %}</span></div>
+            {% endfor %}
+            </div>
+            <a class="add-card" href="{% url 'task_create' %}?status={{ value }}" aria-label="{{ label }}にタスクを追加">{% include "task/icon.html" with name="plus" %}タスクを追加</a>
+        </section>
+    {% endfor %}
+    </div>
+{% else %}
+    <div class="list-panel">
+        <div class="task-table" role="table" aria-label="タスク一覧">
+            <div class="table-row table-heading" role="row"><span role="columnheader">タスク</span><span role="columnheader">ステータス</span><span role="columnheader">期限</span></div>
+            <div role="rowgroup">
+            {% for task in tasks %}
+            <div role="row" class="table-row task-row state-{{ task.status }}">
+                <span class="row-title" role="cell"><span class="key">#{{ task.pk }}</span><a href="{% url 'task_detail' task.pk %}" draggable="false">{{ task.title }}</a></span>
+                <span role="cell"><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span></span>
+                <span role="cell" class="row-date {% if task.status != 2 and task.limit_date and task.limit_date < today %}late{% endif %}">{{ task.limit_date|date:"Y/m/d"|default:"—" }}</span>
+            </div>
+            {% empty %}<div class="empty-list">{% if filtered %}該当するタスクはありません{% else %}タスクはありません{% endif %}</div>{% endfor %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+</div>
 {% endblock %}

@@ -1,27 +1,23 @@
-{% load static tailwind_tags %}
-
-<!DOCTYPE html>
+{% load static %}
+<!doctype html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>{% block title %}Task管理サイト{% endblock %}</title>
-    {% tailwind_css %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}マイタスク{% endblock %} | タスク管理</title>
+    <link rel="stylesheet" href="{% static 'tasks/workspace.css' %}">
+    {% block scripts %}{% endblock %}
 </head>
-<header class="shadow-md p-4">
-    <nav class="w-full">
-        <div class="flex justify-between max-w-4xl mx-auto">
-            <div class="flex items-center">
-                <a href="{% url 'task_list' %}">タスク管理サイト</a>
-            </div>
-            <a class="flex items-center px-4 py-2 bg-gray-400 text-white font-bold rounded hover:bg-gray-700 transition duration-300 ease-in-out" href="{% url 'task_create' %}">
-                タスク作成＋
-            </a>
-        </div>
+<body>
+<header class="topbar">
+    <nav class="shell topbar-inner" aria-label="メインナビゲーション">
+        <a class="brand" href="{% url 'task_list' %}">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>タスク管理
+        </a>
+        <span class="workspace-label">個人用ワークスペース</span>
+        {% block top_action %}<a class="button primary top-action" href="{% url 'task_create' %}">{% include "task/icon.html" with name="plus" %}タスクを作成</a>{% endblock %}
     </nav>
 </header>
-<body>
-{% block content %}
-{% endblock %}
+<main class="shell main">{% block content %}{% endblock %}</main>
 </body>
-
 </html>

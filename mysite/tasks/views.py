@@ -1,14 +1,17 @@
-from django.views.generic.list import ListView
-from django.views.generic.detail import DetailView
-from django.views.generic.edit import CreateView, DeleteView, UpdateView, View
-from django.urls import reverse_lazy
-from .models import Task
-from .forms import TaskSearchForm, TaskCreateForm, TaskEditForm
-from django.http import JsonResponse
-from django.views.decorators.http import require_http_methods
 import json
-
 import logging
+
+from django.http import JsonResponse
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+from django.views.generic.detail import DetailView
+from django.views.generic.edit import CreateView, DeleteView, UpdateView
+from django.views.generic.list import ListView
+
+from .forms import TaskCreateForm, TaskEditForm, TaskSearchForm
+from .models import Task
+from .statuses import STATUS_CHOICES
 
 logging.basicConfig(level=logging.INFO)
 
@@ -21,17 +24,14 @@ class TaskListView(ListView):
     def get_queryset(self):
         queryset = super().get_queryset()
 
-        # 初期表示時は何をすべきか表示したいので未着手、進行中のタスクを表示する
-        if not self.request.GET:
-            queryset = queryset.filter(status__in=[0, 1]).order_by("order")
-            return queryset
-
-        title = self.request.GET.get("title")
-        content = self.request.GET.get("content")
-        statuses = self.request.GET.getlist("status")
-        limit_date = self.request.GET.get("limit_date")
-
-        # FIXME: title, contentを1つの検索フォームで検索できるようにする
+        self.search_form = TaskSearchForm(self.request.GET)
+        if not self.search_form.is_valid():
+            return queryset.none()
+        filters = self.search_form.cleaned_data
+        title = filters["title"]
+        content = filters["content"]
+        statuses = filters["status"]
+        limit_date = filters["limit_date"]
         if title:
             queryset = queryset.filter(title__icontains=title)
         if content:
@@ -41,21 +41,43 @@ class TaskListView(ListView):
         if limit_date:
             queryset = queryset.filter(limit_date__lte=limit_date)
 
-        queryset = queryset.order_by("order")
-
-        return queryset
+        return queryset.order_by("order", "pk")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["search_form"] = TaskSearchForm(self.request.GET or None)
+        params = self.request.GET.copy()
+        layout = "list" if params.get("view") == "list" else "board"
+        params.pop("view", None)
+        board_query = params.urlencode()
+        params["view"] = "list"
+        board_path = reverse("task_list")
+        columns = {value: [] for value, _ in STATUS_CHOICES}
+        for task in context["tasks"]:
+            columns[task.status].append(task)
+        context.update(
+            search_form=self.search_form,
+            layout=layout,
+            board_url=f"{board_path}?{board_query}" if board_query else board_path,
+            list_url=f"{board_path}?{params.urlencode()}",
+            columns=[(value, label, columns[value]) for value, label in STATUS_CHOICES],
+            filtered=any(self.request.GET.get(key) for key in self.search_form.fields),
+            today=timezone.localdate(),
+        )
         return context
 
 
 class TaskCreateView(CreateView):
     model = Task
     form_class = TaskCreateForm
-    template_name = "task/task_create.html"
+    template_name = "task/task_form.html"
     success_url = reverse_lazy("task_list")
+
+    def get_initial(self):
+        initial = super().get_initial()
+        value = self.request.GET.get("status")
+        if value in {str(status) for status, label in STATUS_CHOICES}:
+            initial["status"] = int(value)
+        return initial
 
 
 class TaskDeleteView(DeleteView):
@@ -67,7 +89,7 @@ class TaskDeleteView(DeleteView):
 class TaskEditView(UpdateView):
     model = Task
     form_class = TaskEditForm
-    template_name = "task/task_edit.html"
+    template_name = "task/task_form.html"
     success_url = reverse_lazy("task_list")
 
     def form_valid(self, form):

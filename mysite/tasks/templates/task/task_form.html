@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}タスクを編集{% else %}タスクを作成{% endif %}{% endblock %}
+{% block top_action %}{% endblock %}
+{% block content %}
+<div class="editor">
+    <a class="back" href="{% if object %}{% url 'task_detail' object.pk %}{% else %}{% url 'task_list' %}{% endif %}">{% include "task/icon.html" with name="back" %}{% if object %}タスク詳細{% else %}マイタスク{% endif %}</a>
+    <section class="sheet task-form">
+        <header class="sheet-head">
+            {% if object %}<span class="key">#{{ object.pk }}</span>{% endif %}
+            <h1>{% if object %}タスクを編集{% else %}タスクを作成{% endif %}</h1>
+        </header>
+        <form method="post" class="editor-form">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="field"><label for="{{ form.title.id_for_label }}">タイトル <span class="required">必須</span></label>{{ form.title }}{{ form.title.errors }}</div>
+            <div class="field"><label for="{{ form.content.id_for_label }}">本文</label>{{ form.content }}{{ form.content.errors }}</div>
+            <div class="field-pair">
+                <div class="field">{{ form.status.label_tag }}{{ form.status }}{{ form.status.errors }}</div>
+                <div class="field">{{ form.limit_date.label_tag }}{{ form.limit_date }}{{ form.limit_date.errors }}</div>
+            </div>
+            <div class="form-actions">
+                <a href="{% if object %}{% url 'task_detail' object.pk %}{% else %}{% url 'task_list' %}{% endif %}" class="button secondary">キャンセル</a>
+                <button type="submit" class="button primary">{% if object %}変更を保存{% else %}作成{% endif %}</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
