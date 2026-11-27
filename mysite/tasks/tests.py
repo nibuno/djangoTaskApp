@@ -105,7 +105,7 @@ def test_board_groups_tasks_in_status_order(client):
     assert response.context["columns"] == [
         (0, "まだ", [pending]),
         (1, "ぼちぼち", [active]),
-        (3, "みてもらう", [self_review]),
+        (3, "みなおし中", [self_review]),
         (2, "おわった", [done]),
     ]
 
@@ -274,8 +274,8 @@ def test_comment_status_changes_appear_in_history_and_on_board(client):
         assert [items for value, _, items in board if value == new] == [[task]]
     timeline = client.get(url).content.decode()
     assert timeline.count("ステータス変更") == 3
-    assert timeline.index("ぼちぼち</span>") < timeline.index("みてもらう</span>") < timeline.index("確認を依頼")
-    assert timeline.rindex("みてもらう</span>") < timeline.index("おわった</span>") < timeline.index("確認完了")
+    assert timeline.index("ぼちぼち</span>") < timeline.index("みなおし中</span>") < timeline.index("確認を依頼")
+    assert timeline.rindex("みなおし中</span>") < timeline.index("おわった</span>") < timeline.index("確認完了")
     assert timeline.rindex("おわった</span>") < timeline.rindex("まだ</span>") < timeline.index("再確認が必要")
 
 
