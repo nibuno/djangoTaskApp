@@ -235,11 +235,55 @@ def test_comment_timeline_groups_by_local_day_and_task(client):
 
 
 @pytest.mark.django_db
-def test_blank_comment_shows_error_without_creating_entry(client):
+@pytest.mark.parametrize(
+    ("body", "status", "error"),
+    [
+        (" \n ", "2", "コメントを入力してください。"),
+        ("確認しました", "7", "ステータスを選び直してください。"),
+    ],
+)
+def test_invalid_comment_submission_preserves_task(client, body, status, error):
     from .factories import TaskFactory
 
     task = TaskFactory()
-    response = client.post(reverse("task_detail", args=[task.pk]), {"body": " "})
+    response = client.post(reverse("task_detail", args=[task.pk]), {"body": body, "status": status})
     assert response.status_code == 200
-    assert "コメントを入力してください。" in response.content.decode()
+    assert error in response.content.decode()
+    task.refresh_from_db()
+    assert task.status == 0
     assert not task.comments.exists()
+
+
+@pytest.mark.django_db
+def test_comment_status_changes_appear_in_history_and_on_board(client):
+    task = Task.objects.create(title="公開手順の確認", status=1)
+    url = reverse("task_detail", args=[task.pk])
+    for body, previous, new in [
+        ("確認完了", 1, 2),
+        ("再確認が必要", 2, 0),
+    ]:
+        response = client.post(url, {"body": body, "status": str(new)})
+        comment = task.comments.get(body=body)
+        assert response.url == f"{url}#comment-{comment.pk}"
+        assert (comment.previous_status, comment.new_status) == (previous, new)
+        board = client.get(reverse("task_list")).context["columns"]
+        assert [items for value, _, items in board if value == new] == [[task]]
+    timeline = client.get(url).content.decode()
+    assert timeline.count("ステータス変更") == 2
+    assert timeline.index("ぼちぼち</span>") < timeline.index("おわった</span>") < timeline.index("確認完了")
+    assert timeline.rindex("おわった</span>") < timeline.rindex("まだ</span>") < timeline.index("再確認が必要")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", ["", "1"])
+def test_comment_without_status_change_only_adds_body(client, status):
+    task = Task.objects.create(title="議事録の作成", status=1)
+    updated_at = task.updated_at
+    url = reverse("task_detail", args=[task.pk])
+    response = client.post(url, {"body": "メモを追記", "status": status})
+    comment = task.comments.get()
+    assert response.url == f"{url}#comment-{comment.pk}"
+    assert (comment.previous_status, comment.new_status) == (None, None)
+    task.refresh_from_db()
+    assert (task.status, task.updated_at) == (1, updated_at)
+    assert "ステータス変更" not in client.get(url).content.decode()

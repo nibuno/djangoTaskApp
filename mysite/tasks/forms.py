@@ -9,6 +9,14 @@ class TaskCommentForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 3}),
         error_messages={"required": "コメントを入力してください。"},
     )
+    status = forms.TypedChoiceField(
+        label="投稿時のステータス",
+        choices=(("", "変更しない"), *STATUS_CHOICES),
+        required=False,
+        coerce=int,
+        empty_value=None,
+        error_messages={"invalid_choice": "ステータスを選び直してください。"},
+    )
 
 
 class TaskSearchForm(forms.Form):

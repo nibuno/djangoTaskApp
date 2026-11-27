@@ -40,6 +40,12 @@ class Task(models.Model):
 class TaskComment(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="comments")
     body = models.TextField("コメント")
+    previous_status = models.IntegerField(
+        "変更前のステータス", choices=STATUS_CHOICES, null=True, blank=True
+    )
+    new_status = models.IntegerField(
+        "変更後のステータス", choices=STATUS_CHOICES, null=True, blank=True
+    )
     created_at = models.DateTimeField("投稿日時", auto_now_add=True)
 
     class Meta:

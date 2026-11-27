@@ -12,7 +12,7 @@ from django.views.generic.edit import CreateView, DeleteView, UpdateView
 from django.views.generic.list import ListView
 
 from .forms import TaskCommentForm, TaskCreateForm, TaskEditForm, TaskSearchForm
-from .models import Task
+from .models import Task, TaskComment
 from .statuses import STATUS_CHOICES
 
 logging.basicConfig(level=logging.INFO)
@@ -110,12 +110,21 @@ class TaskDetailView(DetailView):
             context["comment_form"] = TaskCommentForm()
         return context
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
-        self.object = self.get_object()
+        self.object = self.get_object(queryset=self.get_queryset().select_for_update())
         form = TaskCommentForm(request.POST)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(comment_form=form))
-        comment = self.object.comments.create(body=form.cleaned_data["body"])
+        comment = TaskComment(task=self.object, body=form.cleaned_data["body"])
+        status = form.cleaned_data["status"]
+        if status is not None and status != self.object.status:
+            comment.previous_status = self.object.status
+            comment.new_status = status
+            self.object.status = status
+            self.object.updated_user = None
+            self.object.save(update_fields=["status", "updated_at", "updated_user"])
+        comment.save()
         url = reverse("task_detail", args=[self.object.pk])
         return redirect(f"{url}#comment-{comment.pk}")
 

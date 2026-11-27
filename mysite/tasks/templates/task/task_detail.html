@@ -37,6 +37,14 @@
                 {% for comment in day.list %}
                 <li id="comment-{{ comment.pk }}">
                     <time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"H:i" }}</time>
+                    {% if comment.new_status != None %}
+                    <div class="status-change">
+                        ステータス変更
+                        <span class="pill state-{{ comment.previous_status }}">{{ comment.get_previous_status_display }}</span>
+                        →
+                        <span class="pill state-{{ comment.new_status }}">{{ comment.get_new_status_display }}</span>
+                    </div>
+                    {% endif %}
                     <p>{{ comment.body }}</p>
                 </li>
                 {% endfor %}
@@ -52,7 +60,14 @@
                 {{ comment_form.body }}
                 {{ comment_form.body.errors }}
             </div>
-            <button class="button primary" type="submit">コメントを投稿</button>
+            <div class="comment-actions">
+                <div class="field">
+                    <label for="{{ comment_form.status.id_for_label }}">{{ comment_form.status.label }}</label>
+                    {{ comment_form.status }}
+                    {{ comment_form.status.errors }}
+                </div>
+                <button class="button primary" type="submit">コメントを投稿</button>
+            </div>
         </form>
     </section>
 </div>
