@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ task.title }}{% endblock %}
 {% block content %}
-<div class="editor">
+<div class="editor ticket-detail state-{{ task.status }}">
     <a class="back" href="{% url 'task_list' %}">{% include "task/icon.html" with name="back" %}マイタスク</a>
     <article class="sheet">
         <header class="sheet-head">
-            <div class="detail-meta"><span class="key">#{{ task.pk }}</span><span class="pill state-{{ task.status }}"><i class="state-mark"></i>{{ task.get_status_display }}</span></div>
+            <div class="detail-meta"><span class="key">#{{ task.pk }}</span><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span></div>
             <h1>{{ task.title }}</h1>
         </header>
         <div class="detail-body">
