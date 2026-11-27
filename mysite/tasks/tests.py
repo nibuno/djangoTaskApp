@@ -100,10 +100,12 @@ def test_board_groups_tasks_in_status_order(client):
     pending = TaskFactory(status=0)
     active = TaskFactory(status=1)
     done = TaskFactory(status=2)
+    self_review = TaskFactory(status=3)
     response = client.get(reverse("task_list"))
     assert response.context["columns"] == [
         (0, "まだ", [pending]),
         (1, "ぼちぼち", [active]),
+        (3, "みてもらう", [self_review]),
         (2, "おわった", [done]),
     ]
 
@@ -138,9 +140,10 @@ def test_board_move_preserves_hidden_tasks_and_rejects_stale_target(client):
     assert client.post(url, {"status": 0, "before": target.pk}).status_code == 409
     moving.refresh_from_db()
     assert moving.status == 1
-    assert client.post(url, {"status": 2}).status_code == 200
-    moving.refresh_from_db()
-    assert moving.status == 2
+    for status in (3, 2):
+        assert client.post(url, {"status": status}).status_code == 200
+        moving.refresh_from_db()
+        assert moving.status == status
     assert list(Task.objects.order_by("order")) == [hidden, target, moving]
 
 
@@ -259,7 +262,8 @@ def test_comment_status_changes_appear_in_history_and_on_board(client):
     task = Task.objects.create(title="公開手順の確認", status=1)
     url = reverse("task_detail", args=[task.pk])
     for body, previous, new in [
-        ("確認完了", 1, 2),
+        ("確認を依頼", 1, 3),
+        ("確認完了", 3, 2),
         ("再確認が必要", 2, 0),
     ]:
         response = client.post(url, {"body": body, "status": str(new)})
@@ -269,8 +273,9 @@ def test_comment_status_changes_appear_in_history_and_on_board(client):
         board = client.get(reverse("task_list")).context["columns"]
         assert [items for value, _, items in board if value == new] == [[task]]
     timeline = client.get(url).content.decode()
-    assert timeline.count("ステータス変更") == 2
-    assert timeline.index("ぼちぼち</span>") < timeline.index("おわった</span>") < timeline.index("確認完了")
+    assert timeline.count("ステータス変更") == 3
+    assert timeline.index("ぼちぼち</span>") < timeline.index("みてもらう</span>") < timeline.index("確認を依頼")
+    assert timeline.rindex("みてもらう</span>") < timeline.index("おわった</span>") < timeline.index("確認完了")
     assert timeline.rindex("おわった</span>") < timeline.rindex("まだ</span>") < timeline.index("再確認が必要")
 
 
