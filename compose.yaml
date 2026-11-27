@@ -1,8 +1,13 @@
 services:
   db:
-    image: postgres
+    image: postgres:16-alpine
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     volumes:
-      - ./data/db:/var/lib/postgresql/data
+      - task_data:/var/lib/postgresql/data
     environment:
       - POSTGRES_DB=postgres
       - POSTGRES_USER=postgres
@@ -13,10 +18,14 @@ services:
     volumes:
       - .:/djangoTaskApp
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - POSTGRES_NAME=postgres
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+
+volumes:
+  task_data:
