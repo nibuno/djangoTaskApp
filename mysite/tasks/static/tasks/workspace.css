@@ -183,6 +183,21 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .description { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 24px; }
 .properties { display: grid; grid-template-columns: 100px 1fr; gap: 8px 16px; margin: 20px 0; font-size: 13px; }
 .properties dt { color: var(--muted); }
+.comment-panel { margin-top: 20px; padding: 23px clamp(18px,3vw,34px); }
+.comment-header { display: flex; align-items: baseline; gap: 10px; }
+.comment-header h2 { font-size: 20px; letter-spacing: -.035em; }
+.comment-count, .thread-empty, .timeline time { color: var(--muted); font-size: 13px; }
+.thread-empty, .comment-day { margin-top: 20px; }
+.comment-day h3 { font-size: 13px; font-weight: 650; }
+.timeline { margin: 8px 0 0 5px; padding: 0; list-style: none; }
+.timeline li { position: relative; padding: 0 0 16px 20px; border-left: 2px solid var(--line); scroll-margin-top: 16px; }
+.timeline li:last-child { padding-bottom: 0; border-color: transparent; }
+.timeline li::before { content: ""; position: absolute; top: 5px; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px white; }
+.timeline time { font-variant-numeric: tabular-nums; }
+.timeline p { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-form { display: grid; gap: 10px; margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--line); }
+.comment-form textarea { min-height: 74px; height: auto; }
+.comment-form button { justify-self: end; }
 @media (max-width: 740px) {
     .shell { padding-inline: 16px; }
     .lanes { gap: 9px; }

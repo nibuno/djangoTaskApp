@@ -3,6 +3,7 @@ import logging
 
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -10,7 +11,7 @@ from django.views.generic.detail import DetailView
 from django.views.generic.edit import CreateView, DeleteView, UpdateView
 from django.views.generic.list import ListView
 
-from .forms import TaskCreateForm, TaskEditForm, TaskSearchForm
+from .forms import TaskCommentForm, TaskCreateForm, TaskEditForm, TaskSearchForm
 from .models import Task
 from .statuses import STATUS_CHOICES
 
@@ -101,6 +102,22 @@ class TaskEditView(UpdateView):
 class TaskDetailView(DetailView):
     model = Task
     template_name = "task/task_detail.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["comments"] = self.object.comments.all()
+        if "comment_form" not in context:
+            context["comment_form"] = TaskCommentForm()
+        return context
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        form = TaskCommentForm(request.POST)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(comment_form=form))
+        comment = self.object.comments.create(body=form.cleaned_data["body"])
+        url = reverse("task_detail", args=[self.object.pk])
+        return redirect(f"{url}#comment-{comment.pk}")
 
 
 @require_http_methods(["POST"])

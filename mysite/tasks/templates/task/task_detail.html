@@ -24,5 +24,36 @@
             </div>
         </div>
     </article>
+    <section class="sheet comment-panel" aria-labelledby="comments-title">
+        <header class="comment-header">
+            <h2 id="comments-title">コメント</h2>
+            <span class="comment-count">{{ comments|length }}件</span>
+        </header>
+        {% regroup comments by created_at|date:"Y年n月j日" as comment_days %}
+        {% for day in comment_days %}
+        <section class="comment-day">
+            <h3>{{ day.grouper }}</h3>
+            <ol class="timeline">
+                {% for comment in day.list %}
+                <li id="comment-{{ comment.pk }}">
+                    <time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"H:i" }}</time>
+                    <p>{{ comment.body }}</p>
+                </li>
+                {% endfor %}
+            </ol>
+        </section>
+        {% empty %}
+        <p class="thread-empty">まだコメントはありません。</p>
+        {% endfor %}
+        <form id="comment-form" method="post" action="{% url 'task_detail' task.pk %}#comment-form" class="comment-form">
+            {% csrf_token %}
+            <div class="field">
+                <label for="{{ comment_form.body.id_for_label }}">{{ comment_form.body.label }}</label>
+                {{ comment_form.body }}
+                {{ comment_form.body.errors }}
+            </div>
+            <button class="button primary" type="submit">コメントを投稿</button>
+        </form>
+    </section>
 </div>
 {% endblock %}

@@ -3,6 +3,14 @@ from .statuses import STATUS_CHOICES
 from .models import Task
 
 
+class TaskCommentForm(forms.Form):
+    body = forms.CharField(
+        label="コメントを書く",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        error_messages={"required": "コメントを入力してください。"},
+    )
+
+
 class TaskSearchForm(forms.Form):
     title = forms.CharField(label="タイトル", required=False)
     content = forms.CharField(label="本文", required=False)

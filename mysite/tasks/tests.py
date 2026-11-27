@@ -1,5 +1,6 @@
 import json
 import pytest
+from freezegun import freeze_time
 from django.urls import reverse
 from .models import Task
 from datetime import date
@@ -207,3 +208,38 @@ def test_save_order_http_method_get(client):
 
     # assert
     assert response.status_code == 405
+
+
+@pytest.mark.django_db
+def test_comment_timeline_groups_by_local_day_and_task(client):
+    from .factories import TaskFactory
+
+    task = TaskFactory()
+    other = TaskFactory()
+    other.comments.create(body="別のチケットの記録")
+    url = reverse("task_detail", args=[task.pk])
+    with freeze_time("2026-11-26 14:59:00+00:00"):
+        client.post(url, {"body": "調査を開始"})
+    with freeze_time("2026-11-26 15:01:00+00:00"):
+        response = client.post(url, {"body": "確認できたこと\n<完了>"})
+    latest = task.comments.last()
+    assert response.status_code == 302
+    assert response.url == f"{url}#comment-{latest.pk}"
+    timeline = client.get(url).content.decode()
+    first_day = timeline.index("<h3>2026年11月26日</h3>")
+    next_day = timeline.index("<h3>2026年11月27日</h3>")
+    assert first_day < timeline.index("調査を開始") < next_day
+    assert next_day < timeline.index("確認できたこと\n&lt;完了&gt;")
+    assert "別のチケットの記録" not in timeline
+    assert task.comments.count() == 2
+
+
+@pytest.mark.django_db
+def test_blank_comment_shows_error_without_creating_entry(client):
+    from .factories import TaskFactory
+
+    task = TaskFactory()
+    response = client.post(reverse("task_detail", args=[task.pk]), {"body": " "})
+    assert response.status_code == 200
+    assert "コメントを入力してください。" in response.content.decode()
+    assert not task.comments.exists()
