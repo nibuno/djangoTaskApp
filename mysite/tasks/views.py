@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.views.generic.detail import DetailView
@@ -25,6 +25,7 @@ from .forms import (
     TaskSearchForm,
 )
 from .models import Task, TaskComment
+from .navigation import board_url, detail_url
 from .history import record_edit
 from .statuses import STATUS_CHOICES
 
@@ -43,30 +44,71 @@ class TaskListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         params = self.request.GET.copy()
-        layout = "list" if params.get("view") == "list" else "board"
+        layout = (
+            "list" if params.get("view") == "list" or "bulk_form" in kwargs else "board"
+        )
         params.pop("view", None)
         board_query = params.urlencode()
         params["view"] = "list"
         board_path = reverse("task_list")
+        active_filters = []
         scope = {}
         if self.search_form.is_valid():
+            for key, value in self.search_form.cleaned_data.items():
+                if not value or (key == "sort" and layout != "list"):
+                    continue
+                field = self.search_form.fields[key]
+                remaining = self.request.GET.copy()
+                remaining.pop(key, None)
+                query = remaining.urlencode()
+                if key == "status":
+                    text = "・".join(dict(STATUS_CHOICES)[int(item)] for item in value)
+                elif key in {"kind", "priority", "sort"}:
+                    text = dict(field.choices)[value]
+                elif value is True:
+                    text = ""
+                else:
+                    text = str(value)
+                active_filters.append(
+                    (
+                        field.label,
+                        text,
+                        f"{board_path}?{query}" if query else board_path,
+                    )
+                )
             project = self.search_form.cleaned_data["project"]
             milestone = self.search_form.cleaned_data["milestone"]
             if milestone:
                 scope.update(project=milestone.project_id, milestone=milestone.pk)
             elif project:
                 scope["project"] = project.pk
+        if self.request.GET:
+            scope["board"] = self.request.GET.urlencode()
         create_url = reverse("task_create")
         if scope:
             create_url += "?" + urlencode(scope)
         columns = {value: [] for value, _ in STATUS_CHOICES}
         for task in context["tasks"]:
             columns[task.status].append(task)
+        quick_filters = []
+        for key, label in (("unassigned", "担当未定"), ("overdue", "期限超過")):
+            query = self.request.GET.copy()
+            active = bool(self.search_form.cleaned_data.get(key))
+            if active:
+                query.pop(key, None)
+            else:
+                query[key] = "on"
+            quick_filters.append(
+                (label, active, board_path + ("?" + query.urlencode() if query else ""))
+            )
         context.update(
             create_url=create_url,
             create_query=urlencode(scope),
             search_form=self.search_form,
             bulk_form=kwargs.get("bulk_form", BulkForm(auto_id="bulk_%s")),
+            active_filters=active_filters,
+            quick_filters=quick_filters,
+            statuses=STATUS_CHOICES,
             query_string=self.request.GET.urlencode(),
             layout=layout,
             board_url=f"{board_path}?{board_query}" if board_query else board_path,
@@ -96,7 +138,9 @@ class TaskCreateView(CreateView):
     model = Task
     form_class = TaskCreateForm
     template_name = "task/task_form.html"
-    success_url = reverse_lazy("task_list")
+
+    def get_success_url(self):
+        return board_url(self.request)
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
@@ -128,14 +172,18 @@ class TaskDeleteView(DeleteView):
 
     http_method_names = ["post", "options"]
     model = Task
-    success_url = reverse_lazy("task_list")
+
+    def get_success_url(self):
+        return board_url(self.request)
 
 
 class TaskEditView(UpdateView):
     model = Task
     form_class = TaskEditForm
     template_name = "task/task_form.html"
-    success_url = reverse_lazy("task_list")
+
+    def get_success_url(self):
+        return board_url(self.request)
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
@@ -186,7 +234,7 @@ class TaskDetailView(DetailView):
             self.object.updated_user = None
             self.object.save(update_fields=["status", "updated_at", "updated_user"])
         comment.save()
-        url = reverse("task_detail", args=[self.object.pk])
+        url = detail_url(request, self.object.pk)
         return redirect(f"{url}#comment-{comment.pk}")
 
 
@@ -314,6 +362,14 @@ class BulkUpdateView(TaskListView):
             count += 1
         messages.success(request, f"{count}件のタスクを更新しました。")
         params = request.GET.copy()
+        if request.POST.get("return_layout") == "board":
+            params.pop("view", None)
+            query = params.urlencode()
+            target = reverse("task_list") + ("?" + query if query else "")
+            return redirect(
+                target
+                + (f"#lane-{data['status']}" if data["status"] is not None else "")
+            )
         params["view"] = "list"
         return redirect(f"{reverse('task_list')}?{params.urlencode()}")
 
@@ -392,7 +448,7 @@ class LinkTaskView(TaskDetailView):
                 form.add_error("target", "指定したタスクがありません。")
             else:
                 tasks[pk].related_tasks.add(tasks[target_pk])
-                return redirect(reverse("task_detail", args=[pk]) + "#relations")
+                return redirect(detail_url(request, pk) + "#relations")
         self.object = self.get_object()
         return self.render_to_response(
             self.get_context_data(relation_form=form), status=400
@@ -409,4 +465,4 @@ def unlink_task(request, pk, target_pk):
     if pk not in tasks:
         raise Http404
     tasks[pk].related_tasks.remove(target_pk)
-    return redirect(reverse("task_detail", args=[pk]) + "#relations")
+    return redirect(detail_url(request, pk) + "#relations")

@@ -1,0 +1,13 @@
+<details class="confirm-action" data-modal>
+    <summary class="button danger">{{ trigger }}</summary>
+    <div class="dialog-content">
+        <header class="dialog-head"><h2 data-dialog-title>{{ heading }}</h2></header>
+        <p class="dialog-copy">{{ subject }}</p>
+        <p class="dialog-note">{{ consequence }}</p>
+        <form action="{{ action }}{{ board_suffix }}" method="post" class="dialog-actions">
+            {% csrf_token %}
+            <button type="button" class="button secondary" data-dismiss hidden>キャンセル</button>
+            <button type="submit" class="button destructive">削除する</button>
+        </form>
+    </div>
+</details>

@@ -3,9 +3,6 @@ const message = document.querySelector("#board-message");
 const filter = document.querySelector("details.filter");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-document.addEventListener("click", event => {
-    if (!filter.contains(event.target)) filter.open = false;
-});
 filter.addEventListener("keydown", event => {
     if (event.key === "Escape") {
         filter.open = false;
@@ -99,8 +96,9 @@ async function refreshBoard() {
     if (!response.ok) throw new Error();
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     workspace.replaceChildren(...page.querySelector("#task-workspace").childNodes);
-    const summary = document.querySelector(".filter-summary");
-    if (summary) summary.replaceWith(page.querySelector(".filter-summary"));
+    document.querySelector(".results").replaceWith(page.querySelector(".results"));
+    setupLanePicker();
+    updateSelection();
 }
 
 async function finishDrag(commit) {
@@ -132,7 +130,7 @@ async function finishDrag(commit) {
 workspace.addEventListener("pointerdown", event => {
     suppressClick = false;
     const card = event.target.closest("[data-id]");
-    if (event.target.closest("input, button") || !card || busy || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest("input, button, details, dialog") || !card || busy || !event.isPrimary || event.button !== 0) return;
     if (event.pointerType === "touch" && !event.target.closest("[data-grip]")) return;
     const bounds = card.getBoundingClientRect();
     drag = {
@@ -227,3 +225,39 @@ savedSearches.querySelector("form")?.addEventListener("submit", event => {
     if (!input.value.trim()) return;
     changeSearches(input.value.trim(), location.search);
 });
+
+const narrowBoard = window.matchMedia("(max-width: 620px)");
+let selectedLane = location.hash.match(/^#lane-(\d+)$/)?.[1];
+
+function setupLanePicker() {
+    const picker = workspace.querySelector(".lane-picker");
+    if (!picker) return;
+    const lanes = Array.from(workspace.querySelectorAll(".lane"));
+    const select = picker.querySelector("select");
+    if (!lanes.some(lane => lane.querySelector("[data-status]").dataset.status === selectedLane)) {
+        const first = lanes.find(lane => lane.querySelector(".card")) || lanes[0];
+        selectedLane = first.querySelector("[data-status]").dataset.status;
+    }
+    select.value = selectedLane;
+    picker.hidden = !narrowBoard.matches;
+    lanes.forEach(lane => {
+        lane.hidden = narrowBoard.matches && lane.querySelector("[data-status]").dataset.status !== selectedLane;
+    });
+}
+function updateSelection() {
+    const count = workspace.querySelector("[data-selection-count]");
+    if (!count) return;
+    const selected = workspace.querySelectorAll('input[form="bulk-form"]:checked').length;
+    count.textContent = selected + " 件選択";
+    document.querySelector("#bulk-form button[type=submit]").disabled = selected === 0;
+}
+workspace.addEventListener("change", event => {
+    if (event.target.id === "lane-picker") {
+        selectedLane = event.target.value;
+        setupLanePicker();
+    }
+    if (event.target.matches('input[form="bulk-form"]')) updateSelection();
+});
+narrowBoard.addEventListener("change", setupLanePicker);
+setupLanePicker();
+updateSelection();

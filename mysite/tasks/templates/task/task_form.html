@@ -5,7 +5,7 @@
 {% block top_action %}{% endblock %}
 {% block content %}
 <div class="editor">
-    <a class="back" href="{% if object %}{% url 'task_detail' object.pk %}{% else %}{% url 'task_list' %}{% endif %}">{% include "task/icon.html" with name="back" %}{% if object %}タスク詳細{% else %}マイタスク{% endif %}</a>
+    <a class="back" href="{% if object %}{% url 'task_detail' object.pk %}{{ board_suffix }}{% else %}{{ back_to_tasks }}{% endif %}">{% include "task/icon.html" with name="back" %}{% if object %}タスク詳細{% else %}マイタスク{% endif %}</a>
     <section class="sheet task-form">
         <header class="sheet-head">
             {% if object %}<span class="key">#{{ object.pk }}</span>{% endif %}
@@ -14,18 +14,24 @@
         <form method="post" class="editor-form">
             {% csrf_token %}
             {{ form.non_field_errors }}{{ form.revision }}{{ form.revision.errors }}
-            {% if form.revision.errors %}<a class="text-link" href="{% url 'task_edit' object.pk %}">最新のタスクを開く</a>{% endif %}
+            {% if form.revision.errors %}<a class="text-link" href="{% url 'task_edit' object.pk %}{{ board_suffix }}">最新のタスクを開く</a>{% endif %}
             <div class="field"><label for="{{ form.title.id_for_label }}">タイトル <span class="required">必須</span></label>{{ form.title }}{{ form.title.errors }}</div>
             <div class="field"><label for="{{ form.content.id_for_label }}">本文</label>{{ form.content }}{{ form.content.errors }}</div>
-            <div class="field-pair">
-                <div class="field">{{ form.status.label_tag }}{{ form.status }}{{ form.status.errors }}</div>
-                <div class="field">{{ form.limit_date.label_tag }}{{ form.limit_date }}{{ form.limit_date.errors }}</div>
-            </div>
-            <div class="field-pair">
-                {% for field in form.visible_fields|slice:"4:" %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
-            </div>
+            <fieldset class="form-section"><legend>担当と進行</legend><div class="field-pair">
+                {% include "task/field.html" with field=form.assignee %}
+                {% include "task/field.html" with field=form.status %}
+                {% include "task/field.html" with field=form.kind %}
+                {% include "task/field.html" with field=form.priority %}
+                {% include "task/field.html" with field=form.limit_date %}
+                {% include "task/field.html" with field=form.estimate_minutes %}
+            </div></fieldset>
+            <fieldset class="form-section"><legend>プロジェクト・親タスク</legend><div class="field-pair">
+                {% include "task/field.html" with field=form.project %}
+                {% include "task/field.html" with field=form.milestone %}
+                {% include "task/field.html" with field=form.parent %}
+            </div></fieldset>
             <div class="form-actions">
-                <a href="{% if object %}{% url 'task_detail' object.pk %}{% else %}{% url 'task_list' %}{% endif %}" class="button secondary">キャンセル</a>
+                <a href="{% if object %}{% url 'task_detail' object.pk %}{{ board_suffix }}{% else %}{{ back_to_tasks }}{% endif %}" class="button secondary">キャンセル</a>
                 <button type="submit" class="button primary">{% if object %}変更を保存{% else %}作成{% endif %}</button>
             </div>
         </form>

@@ -1,10 +1,10 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .forms import WorkLogForm
+from .navigation import detail_url
 from .models import Task, WorkLog
 
 
@@ -38,7 +38,7 @@ def edit_work_log(request, pk, log_pk=None):
             )
         else:
             form.save()
-        return redirect(reverse("task_detail", args=[pk]) + "#work-logs")
+        return redirect(detail_url(request, pk) + "#work-logs")
     return render(
         request, "task/work_log_form.html", {"task": task, "form": form, "log": log}
     )
@@ -50,4 +50,4 @@ def delete_work_log(request, pk, log_pk):
     task = get_object_or_404(Task.objects.select_for_update(), pk=pk)
     log = get_object_or_404(WorkLog, pk=log_pk, task=task)
     log.delete()
-    return redirect(reverse("task_detail", args=[pk]) + "#work-logs")
+    return redirect(detail_url(request, pk) + "#work-logs")

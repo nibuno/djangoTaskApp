@@ -36,7 +36,7 @@ def edit_item(request, instance, form_class, label):
     return render(
         request,
         "task/planning_form.html",
-        {"form": form, "label": label, "item": instance},
+        {"form": form, "label": label, "item": instance, "planning_nav": True},
     )
 
 

@@ -1,11 +1,11 @@
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_GET, require_POST
 
 from .forms import AttachmentForm
+from .navigation import detail_url
 from .models import Attachment, Task
 from .views import TaskDetailView
 
@@ -25,7 +25,7 @@ class UploadAttachmentView(TaskDetailView):
         self.object.attachments.create(
             filename=upload.name, size=upload.size, content=upload.read()
         )
-        return redirect(reverse("task_detail", args=[pk]) + "#attachments")
+        return redirect(detail_url(request, pk) + "#attachments")
 
 
 @require_GET
@@ -43,4 +43,4 @@ def download(request, pk, file_pk):
 def remove(request, pk, file_pk):
     file = get_object_or_404(Attachment.objects.only("pk"), pk=file_pk, task_id=pk)
     file.delete()
-    return redirect(reverse("task_detail", args=[pk]) + "#attachments")
+    return redirect(detail_url(request, pk) + "#attachments")

@@ -49,10 +49,14 @@ class TaskSearchForm(forms.Form):
     )
     limit_date = forms.DateField(label="期限", required=False, widget=date_input())
     project = forms.ModelChoiceField(
-        label="プロジェクト", queryset=Project.objects.all(), required=False
+        label="プロジェクト",
+        queryset=Project.objects.all(),
+        required=False,
+        empty_label="すべて",
     )
     milestone = forms.ModelChoiceField(
         label="マイルストーン",
+        empty_label="すべて",
         queryset=Milestone.objects.select_related("project"),
         required=False,
     )
@@ -165,6 +169,8 @@ class TaskCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for name in ("project", "milestone", "parent"):
+            self.fields[name].empty_label = "未設定"
         self.fields["milestone"].queryset = Milestone.objects.select_related("project")
         if self.instance.pk:
             self.fields["parent"].queryset = self.fields["parent"].queryset.exclude(

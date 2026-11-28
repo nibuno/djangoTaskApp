@@ -344,3 +344,45 @@ def test_legacy_order_accepts_string_ids_and_writes_all_or_nothing(client):
     )
     first.refresh_from_db()
     assert (first.order, first.assignee) == (1, "青木")
+
+
+def test_card_status_action_keeps_board_filter_and_records_history(client):
+    task = Task.objects.create(title="確認依頼")
+    response = client.post(
+        reverse("task_bulk") + "?status=0&status=4",
+        {"tasks": [task.pk], "status": "4", "return_layout": "board"},
+    )
+    assert response.url == reverse("task_list") + "?status=0&status=4#lane-4"
+    task.refresh_from_db()
+    assert task.status == 4
+    assert task.comments.get().previous_status == 0
+
+
+def test_removing_filter_keeps_remaining_conditions_and_layout(client):
+    result = client.get(
+        reverse("task_list"),
+        {"view": "list", "status": ["0", "4"], "title": "確認依頼", "unassigned": "on"},
+    )
+    chips = {label: url for label, _, url in result.context["active_filters"]}
+    remaining = client.get(chips["タイトル"]).wsgi_request.GET
+    assert remaining.getlist("status") == ["0", "4"]
+    assert remaining.get("view") == "list" and remaining.get("unassigned") == "on"
+    assert "title" not in remaining
+
+
+def test_return_to_filtered_list_after_comment_and_edit(client):
+    from urllib.parse import urlencode
+
+    task = Task.objects.create(title="要確認", status=1)
+    board = "view=list&status=0&status=1"
+    suffix = "?" + urlencode({"board": board})
+    detail = reverse("task_detail", args=[task.pk]) + suffix
+    response = client.post(detail, {"body": "確認中"})
+    assert response.url.startswith(detail + "#comment-")
+    page = client.get(response.url).content.decode()
+    assert 'class="back" href="/task/?view=list&amp;status=0&amp;status=1"' in page
+    edit = reverse("task_edit", args=[task.pk]) + suffix
+    assert (
+        client.post(edit, {"title": "確認済み", "status": 1}).url
+        == reverse("task_list") + "?" + board
+    )

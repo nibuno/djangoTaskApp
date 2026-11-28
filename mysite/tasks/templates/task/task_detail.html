@@ -1,116 +1,117 @@
 {% extends "base.html" %}
 {% block title %}{{ task.title }}{% endblock %}
 {% block content %}
-<div class="editor ticket-detail state-{{ task.status }}">
-    <a class="back" href="{% url 'task_list' %}">{% include "task/icon.html" with name="back" %}マイタスク</a>
-    <article class="sheet">
-        <header class="sheet-head">
-            <div class="detail-meta"><span class="key">#{{ task.pk }}</span><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span></div>
-            <h1>{{ task.title }}</h1>
-        </header>
-        <div class="detail-body">
-            <h2>本文</h2>
-            <p class="description">{{ task.content|default:"未入力" }}</p>
+<div class="ticket-detail state-{{ task.status }}">
+    <a class="back" href="{{ back_to_tasks }}">{% include "task/icon.html" with name="back" %}マイタスク</a>
+    <header class="ticket-heading">
+        <div><div class="detail-meta"><span class="key">#{{ task.pk }}</span><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span><span>{{ task.get_kind_display }}</span></div>
+        <h1>{{ task.title }}</h1></div>
+        <a class="button primary" href="{% url 'task_edit' task.pk %}{{ board_suffix }}">{% include "task/icon.html" with name="edit" %}編集</a>
+    </header>
+    <div class="mobile-summary"><span>担当 {{ task.assignee|default:"未定" }}</span><span>期限 {{ task.limit_date|date:"n/j"|default:"未設定" }}</span><a href="#ticket-properties">詳細情報</a></div>
+    <div class="detail-grid">
+        <div class="detail-main">
+            <section class="sheet comment-panel"><h2>本文</h2><p class="description">{{ task.content|default:"未入力" }}</p>
+            {% if not task.parent_id %}
+            <section class="subtasks">
+                <h2>子タスク</h2>
+                {% for child in task.children.all %}<p><a href="{% url 'task_detail' child.pk %}{{ board_suffix }}">#{{ child.pk }} {{ child.title }}</a> · {{ child.get_status_display }}</p>{% endfor %}
+                <a href="{% url 'task_create' %}?parent={{ task.pk }}{% if request.GET.board %}&amp;board={{ request.GET.board|urlencode:"" }}{% endif %}">子タスクを追加</a>
+            </section>
+            {% endif %}
+            </section>
+            <section class="sheet comment-panel" aria-labelledby="comments-title">
+                <header class="comment-header">
+                    <h2 id="comments-title">コメント・変更履歴</h2>
+                    <span class="comment-count">{{ comments|length }}件</span>
+                </header>
+                {% regroup comments by created_at|date:"Y年n月j日" as comment_days %}
+                {% for day in comment_days %}
+                <section class="comment-day">
+                    <h3>{{ day.grouper }}</h3>
+                    <ol class="timeline">
+                        {% for comment in day.list %}
+                        <li id="comment-{{ comment.pk }}">
+                            <time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"H:i" }}</time>
+                            {% if comment.new_status != None %}
+                            <div class="status-change">
+                                ステータス変更
+                                <span class="pill state-{{ comment.previous_status }}">{{ comment.get_previous_status_display }}</span>
+                                →
+                                <span class="pill state-{{ comment.new_status }}">{{ comment.get_new_status_display }}</span>
+                            </div>
+                            {% endif %}
+                            {% if comment.body %}<p>{{ comment.body }}</p>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </section>
+                {% empty %}
+                <p class="thread-empty">まだコメント・変更履歴はありません。</p>
+                {% endfor %}
+                <form id="comment-form" method="post" action="{% url 'task_detail' task.pk %}{{ board_suffix }}#comment-form" class="comment-form">
+                    {% csrf_token %}
+                    <div class="field">
+                        <label for="{{ comment_form.body.id_for_label }}">{{ comment_form.body.label }}</label>
+                        {{ comment_form.body }}
+                        {{ comment_form.body.errors }}
+                    </div>
+                    <div class="comment-actions">
+                        <div class="field">
+                            <label for="{{ comment_form.status.id_for_label }}">{{ comment_form.status.label }}</label>
+                            {{ comment_form.status }}
+                            {{ comment_form.status.errors }}
+                        </div>
+                        <button class="button primary" type="submit">コメントを投稿</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+        <aside class="detail-side" aria-label="タスクの詳細情報">
+            <section class="sheet comment-panel" id="ticket-properties"><h2>詳細情報</h2>
             <dl class="properties">
                 <dt>種別</dt><dd>{{ task.get_kind_display }}</dd>
                 <dt>優先度</dt><dd>{{ task.get_priority_display }}</dd>
                 <dt>担当者</dt><dd>{{ task.assignee|default:"未定" }}</dd>
                 {% if task.project_id %}<dt>プロジェクト</dt><dd><a href="{% url 'task_list' %}?project={{ task.project_id }}">{{ task.project }}</a></dd>{% endif %}
                 {% if task.milestone_id %}<dt>マイルストーン</dt><dd><a href="{% url 'task_list' %}?milestone={{ task.milestone_id }}">{{ task.milestone.name }}</a></dd>{% endif %}
-                {% if task.parent_id %}<dt>親タスク</dt><dd><a href="{% url 'task_detail' task.parent_id %}">#{{ task.parent_id }} {{ task.parent.title }}</a></dd>{% endif %}
+                {% if task.parent_id %}<dt>親タスク</dt><dd><a href="{% url 'task_detail' task.parent_id %}{{ board_suffix }}">#{{ task.parent_id }} {{ task.parent.title }}</a></dd>{% endif %}
                 <dt>期限</dt><dd>{{ task.limit_date|date:"Y年n月j日"|default:"未設定" }}</dd>
                 <dt>作成日時</dt><dd>{{ task.created_at|date:"Y/m/d H:i" }}</dd>
                 <dt>更新日時</dt><dd>{{ task.updated_at|date:"Y/m/d H:i" }}</dd>
             </dl>
-            {% if not task.parent_id %}
-            <section class="subtasks">
-                <h2>子タスク</h2>
-                {% for child in task.children.all %}<p><a href="{% url 'task_detail' child.pk %}">#{{ child.pk }} {{ child.title }}</a> · {{ child.get_status_display }}</p>{% endfor %}
-                <a href="{% url 'task_create' %}?parent={{ task.pk }}">子タスクを追加</a>
             </section>
-            {% endif %}
-            <div class="detail-actions">
-                <form action="{% url 'task_delete' task.pk %}" method="post" onsubmit="return confirm('このタスクを削除しますか？')">
-                    {% csrf_token %}<button type="submit" class="button danger">削除</button>
+            <section class="sheet comment-panel" id="attachments">
+                <h2>添付ファイル</h2>
+                {% for file in attachments %}<div class="work-entry">
+                    <div><a class="text-link" href="{% url 'attachment_download' task.pk file.pk %}">{{ file.filename }}</a> · {{ file.size|filesizeformat }}</div>
+                    {% url 'attachment_remove' task.pk file.pk as remove_file %}
+                    {% include "task/confirm.html" with action=remove_file trigger="削除" heading="添付ファイルを削除" subject=file.filename consequence="このタスクからファイルを削除します。" %}
+                </div>{% endfor %}
+                <form class="planning-links" action="{% url 'attachment_upload' task.pk %}{{ board_suffix }}#attachments" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}<div class="field"><label for="{{ attachment_form.file.id_for_label }}">ファイル（5 MiBまで）</label>{{ attachment_form.file }}{{ attachment_form.file.errors }}</div>
+                    <button class="button secondary">添付する</button>
                 </form>
-                <a class="button primary" href="{% url 'task_edit' task.pk %}">{% include "task/icon.html" with name="edit" %}編集</a>
-            </div>
-        </div>
-    </article>
-    <section class="sheet comment-panel" id="attachments">
-        <h2>添付ファイル</h2>
-        {% for file in attachments %}<div class="work-entry">
-            <div><a class="text-link" href="{% url 'attachment_download' task.pk file.pk %}">{{ file.filename }}</a> · {{ file.size|filesizeformat }}</div>
-            <form method="post" action="{% url 'attachment_remove' task.pk file.pk %}" onsubmit="return confirm('この添付ファイルを削除しますか？')">{% csrf_token %}
-                <button class="button secondary" aria-label="{{ file.filename }}を削除">削除</button>
-            </form>
-        </div>{% endfor %}
-        <form class="planning-links" action="{% url 'attachment_upload' task.pk %}#attachments" method="post" enctype="multipart/form-data">
-            {% csrf_token %}<div class="field"><label for="{{ attachment_form.file.id_for_label }}">ファイル（5 MiBまで）</label>{{ attachment_form.file }}{{ attachment_form.file.errors }}</div>
-            <button class="button secondary">添付する</button>
-        </form>
-    </section>
-    <section class="sheet comment-panel" id="relations">
-        <h2>関連タスク</h2>
-        {% for item in related %}<div class="planning-heading"><a class="text-link" href="{% url 'task_detail' item.pk %}">#{{ item.pk }} {{ item.title }}</a>
-            <form method="post" action="{% url 'task_unlink' task.pk item.pk %}">{% csrf_token %}<button class="button secondary" aria-label="#{{ item.pk }}との関連を解除">解除</button></form></div>{% endfor %}
-        <form class="planning-links" method="post" action="{% url 'task_link' task.pk %}#relations">{% csrf_token %}
-            <div class="field">{{ relation_form.target.label_tag }}{{ relation_form.target }}{{ relation_form.target.errors }}</div>
-            <button class="button secondary">関連付ける</button>
-        </form>
-    </section>
-    <section class="sheet comment-panel" id="work-logs">
-        <header class="planning-heading"><h2>作業時間</h2><a class="button secondary" href="{% url 'work_log_create' task.pk %}">作業を記録</a></header>
-        <p>実績 {{ spent_minutes }} 分 · 見積 {% if task.estimate_minutes != None %}{{ task.estimate_minutes }} 分{% else %}未設定{% endif %}</p>
-        {% for log in work_logs %}<div class="work-entry"><div>{{ log.day|date:"Y/m/d" }} · {{ log.minutes }} 分{% if log.note %}<p>{{ log.note }}</p>{% endif %}</div>
-            <a class="text-link" href="{% url 'work_log_edit' task.pk log.pk %}">編集</a>
-        </div>{% endfor %}
-    </section>
-    <section class="sheet comment-panel" aria-labelledby="comments-title">
-        <header class="comment-header">
-            <h2 id="comments-title">コメント・変更履歴</h2>
-            <span class="comment-count">{{ comments|length }}件</span>
-        </header>
-        {% regroup comments by created_at|date:"Y年n月j日" as comment_days %}
-        {% for day in comment_days %}
-        <section class="comment-day">
-            <h3>{{ day.grouper }}</h3>
-            <ol class="timeline">
-                {% for comment in day.list %}
-                <li id="comment-{{ comment.pk }}">
-                    <time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"H:i" }}</time>
-                    {% if comment.new_status != None %}
-                    <div class="status-change">
-                        ステータス変更
-                        <span class="pill state-{{ comment.previous_status }}">{{ comment.get_previous_status_display }}</span>
-                        →
-                        <span class="pill state-{{ comment.new_status }}">{{ comment.get_new_status_display }}</span>
-                    </div>
-                    {% endif %}
-                    {% if comment.body %}<p>{{ comment.body }}</p>{% endif %}
-                </li>
-                {% endfor %}
-            </ol>
-        </section>
-        {% empty %}
-        <p class="thread-empty">まだコメント・変更履歴はありません。</p>
-        {% endfor %}
-        <form id="comment-form" method="post" action="{% url 'task_detail' task.pk %}#comment-form" class="comment-form">
-            {% csrf_token %}
-            <div class="field">
-                <label for="{{ comment_form.body.id_for_label }}">{{ comment_form.body.label }}</label>
-                {{ comment_form.body }}
-                {{ comment_form.body.errors }}
-            </div>
-            <div class="comment-actions">
-                <div class="field">
-                    <label for="{{ comment_form.status.id_for_label }}">{{ comment_form.status.label }}</label>
-                    {{ comment_form.status }}
-                    {{ comment_form.status.errors }}
-                </div>
-                <button class="button primary" type="submit">コメントを投稿</button>
-            </div>
-        </form>
-    </section>
+            </section>
+            <section class="sheet comment-panel" id="relations">
+                <h2>関連タスク</h2>
+                {% for item in related %}<div class="planning-heading"><a class="text-link" href="{% url 'task_detail' item.pk %}{{ board_suffix }}">#{{ item.pk }} {{ item.title }}</a>
+                    <form method="post" action="{% url 'task_unlink' task.pk item.pk %}{{ board_suffix }}">{% csrf_token %}<button class="button secondary" aria-label="#{{ item.pk }}との関連を解除">解除</button></form></div>{% endfor %}
+                <form class="planning-links" method="post" action="{% url 'task_link' task.pk %}{{ board_suffix }}#relations">{% csrf_token %}
+                    <div class="field">{{ relation_form.target.label_tag }}{{ relation_form.target }}{{ relation_form.target.errors }}</div>
+                    <button class="button secondary">関連付ける</button>
+                </form>
+            </section>
+            <section class="sheet comment-panel" id="work-logs">
+                <header class="planning-heading"><h2>作業時間</h2><a class="button secondary" href="{% url 'work_log_create' task.pk %}{{ board_suffix }}">作業を記録</a></header>
+                <p>実績 {{ spent_minutes }} 分 · 見積 {% if task.estimate_minutes != None %}{{ task.estimate_minutes }} 分{% else %}未設定{% endif %}</p>
+                {% for log in work_logs %}<div class="work-entry"><div>{{ log.day|date:"Y/m/d" }} · {{ log.minutes }} 分{% if log.note %}<p>{{ log.note }}</p>{% endif %}</div>
+                    <a class="text-link" href="{% url 'work_log_edit' task.pk log.pk %}{{ board_suffix }}">編集</a>
+                </div>{% endfor %}
+            </section>
+            {% url 'task_delete' task.pk as remove_task %}
+            {% include "task/confirm.html" with action=remove_task trigger="タスクを削除" heading="タスクを削除" subject=task.title consequence="コメント、添付ファイル、作業記録も削除します。子タスクは残ります。" %}
+        </aside>
+    </div>
 </div>
 {% endblock %}
