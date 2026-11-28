@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}ロードマップ{% endblock %}
+{% block content %}
+<div class="editor roadmap">
+    <a class="back" href="{% url 'task_list' %}">← マイタスク</a>
+    <header class="planning-heading"><h1>ロードマップ</h1><a class="button secondary" href="{% url 'project_create' %}">プロジェクトを作成</a></header>
+    {% for project in projects %}
+    <section class="sheet project">
+        <header class="planning-heading">
+            <h2><a href="{% url 'task_list' %}?project={{ project.pk }}">{{ project.name }}</a></h2>
+            <a href="{% url 'project_edit' project.pk %}" aria-label="{{ project.name }}を編集">編集</a>
+        </header>
+        <p>完了 {{ project.done }} / {{ project.total }} 件</p>
+        <ul class="milestones">
+        {% for milestone in project.milestones.all %}
+            <li>
+                <div><a href="{% url 'task_list' %}?project={{ project.pk }}&amp;milestone={{ milestone.pk }}">{{ milestone.name }}</a>
+                <small>予定日 {{ milestone.due_date|date:"Y/m/d"|default:"未設定" }} · 完了 {{ milestone.done }} / {{ milestone.total }} 件</small></div>
+                <a href="{% url 'milestone_edit' project.pk milestone.pk %}" aria-label="{{ milestone.name }}を編集">編集</a>
+            </li>
+        {% empty %}<li>マイルストーンはありません。</li>{% endfor %}
+        </ul>
+        <div class="planning-links"><a href="{% url 'milestone_create' project.pk %}">マイルストーンを作成</a><a href="{% url 'task_create' %}?project={{ project.pk }}">タスクを作成</a></div>
+    </section>
+    {% empty %}<p>プロジェクトはまだありません。</p>{% endfor %}
+</div>
+{% endblock %}

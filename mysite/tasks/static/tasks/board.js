@@ -132,7 +132,7 @@ async function finishDrag(commit) {
 workspace.addEventListener("pointerdown", event => {
     suppressClick = false;
     const card = event.target.closest("[data-id]");
-    if (!card || busy || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest("input, button") || !card || busy || !event.isPrimary || event.button !== 0) return;
     if (event.pointerType === "touch" && !event.target.closest("[data-grip]")) return;
     const bounds = card.getBoundingClientRect();
     drag = {
@@ -173,3 +173,57 @@ workspace.addEventListener("click", event => {
         event.stopPropagation();
     }
 }, true);
+
+// Keep named searches in this browser. Only the list's query string is stored.
+const savedSearches = document.querySelector("#saved-searches");
+const storageKey = "task-searches:" + savedSearches.dataset.listUrl;
+function readSearches() {
+    const entries = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(entries) ? entries.filter(entry =>
+        typeof entry?.name === "string" && typeof entry.query === "string") : [];
+}
+function renderSearches() {
+    const list = savedSearches.querySelector("ul");
+    list.replaceChildren();
+    const entries = readSearches();
+    if (!entries.length) {
+        const item = document.createElement("li");
+        item.textContent = "保存した条件はありません。";
+        list.append(item);
+    }
+    for (const entry of entries) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = savedSearches.dataset.listUrl + "?" + new URLSearchParams(entry.query);
+        link.textContent = entry.name;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "削除";
+        remove.setAttribute("aria-label", entry.name + "を削除");
+        remove.addEventListener("click", () => changeSearches(entry.name));
+        item.append(link, remove);
+        list.append(item);
+    }
+}
+function changeSearches(name, query) {
+    const status = savedSearches.querySelector("[role=status]");
+    try {
+        const entries = readSearches().filter(entry => entry.name !== name);
+        if (query !== undefined) entries.push({name, query});
+        localStorage.setItem(storageKey, JSON.stringify(entries));
+        renderSearches();
+        status.textContent = query !== undefined ? "検索条件を保存しました。" : "検索条件を削除しました。";
+    } catch {
+        status.textContent = "ブラウザーに検索条件を保存できません。";
+    }
+}
+try {
+    renderSearches();
+    savedSearches.hidden = false;
+} catch { /* The board also works when browser storage is unavailable. */ }
+savedSearches.querySelector("form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const input = event.target.elements.name;
+    if (!input.value.trim()) return;
+    changeSearches(input.value.trim(), location.search);
+});

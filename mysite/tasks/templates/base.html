@@ -15,7 +15,7 @@
             <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>タスク管理
         </a>
         <span class="workspace-label">個人用ワークスペース</span>
-        {% block top_action %}<a class="button primary top-action" href="{% url 'task_create' %}">{% include "task/icon.html" with name="plus" %}タスクを作成</a>{% endblock %}
+        {% block top_action %}{% url 'task_create' as default_create_url %}<a class="button primary top-action" href="{{ create_url|default:default_create_url }}">{% include "task/icon.html" with name="plus" %}タスクを作成</a>{% endblock %}
     </nav>
 </header>
 <main class="shell main">{% block content %}{% endblock %}</main>

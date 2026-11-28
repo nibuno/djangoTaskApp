@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block top_action %}{% endblock %}
+{% block title %}作業時間を記録{% endblock %}
+{% block content %}
+<div class="editor">
+    <a class="back" href="{% url 'task_detail' task.pk %}#work-logs">← タスク詳細</a>
+    <section class="sheet">
+        <header class="sheet-head"><p>#{{ task.pk }} {{ task.title }}</p><h1>作業時間を{% if log.pk %}編集{% else %}記録{% endif %}</h1></header>
+        <form class="editor-form" method="post">{% csrf_token %}
+            {{ form.non_field_errors }}{{ form.token }}{{ form.token.errors }}
+            {% for field in form.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+            <div class="form-actions"><a class="button secondary" href="{% url 'task_detail' task.pk %}#work-logs">キャンセル</a><button class="button primary">保存</button></div>
+        </form>
+        {% if log.pk %}<form class="detail-body" method="post" action="{% url 'work_log_delete' task.pk log.pk %}" onsubmit="return confirm('この作業記録を削除しますか？')">
+            {% csrf_token %}<button class="button danger">作業記録を削除</button>
+        </form>{% endif %}
+    </section>
+</div>
+{% endblock %}

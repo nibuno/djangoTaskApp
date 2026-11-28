@@ -254,3 +254,30 @@ h1, h2, h3, p, dl, dd { margin: 0; }
     .field-pair { grid-template-columns: 1fr; }
     .cover-art { opacity: .8; }
 }
+
+.card-facts, .milestones small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.filter-panel { max-height: min(65vh, 600px); overflow-y: auto; }
+.planning-heading, .milestones li, .planning-links, .query-actions, .bulk-fields {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+}
+.planning-heading, .milestones li { justify-content: space-between; }
+.project, .bulk { padding: 16px 20px; }
+.project { margin-top: 16px; overflow-wrap: anywhere; }
+.project a, .properties a, .subtasks a, .query-actions a { color: var(--brand); text-decoration: underline; }
+.properties dd, .subtasks { min-width: 0; overflow-wrap: anywhere; }
+.subtasks { margin-bottom: 20px; }
+.milestones { list-style: none; padding: 0; }
+.milestones li { padding: 8px 0; border-top: 1px solid var(--line); }
+.bulk, .query-actions { margin-bottom: 12px; }
+.bulk-fields { align-items: end; margin-top: 10px; }
+.query-actions { align-items: baseline; justify-content: space-between; font-size: 13px; }
+.query-actions ul { padding-inline-start: 20px; }
+.query-actions li button { margin-inline-start: 10px; text-decoration: underline; }
+.text-link { color: var(--brand); text-decoration: underline; }
+.work-entry { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#relations .planning-links { align-items: end; margin-top: 10px; }
+
+.apply-filters { position: sticky; bottom: -18px; padding-block: 8px; background: var(--surface); border-top: 1px solid var(--line); }
+.apply-filters button { width: 100%; }
+#attachments .planning-links { align-items: end; margin-top: 10px; }
+#attachments .field { max-width: 100%; }

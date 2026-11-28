@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block scripts %}<script src="{% static 'tasks/planning.js' %}" defer></script>{% endblock %}
 {% block title %}{% if object %}タスクを編集{% else %}タスクを作成{% endif %}{% endblock %}
 {% block top_action %}{% endblock %}
 {% block content %}
@@ -11,12 +13,16 @@
         </header>
         <form method="post" class="editor-form">
             {% csrf_token %}
-            {{ form.non_field_errors }}
+            {{ form.non_field_errors }}{{ form.revision }}{{ form.revision.errors }}
+            {% if form.revision.errors %}<a class="text-link" href="{% url 'task_edit' object.pk %}">最新のタスクを開く</a>{% endif %}
             <div class="field"><label for="{{ form.title.id_for_label }}">タイトル <span class="required">必須</span></label>{{ form.title }}{{ form.title.errors }}</div>
             <div class="field"><label for="{{ form.content.id_for_label }}">本文</label>{{ form.content }}{{ form.content.errors }}</div>
             <div class="field-pair">
                 <div class="field">{{ form.status.label_tag }}{{ form.status }}{{ form.status.errors }}</div>
                 <div class="field">{{ form.limit_date.label_tag }}{{ form.limit_date }}{{ form.limit_date.errors }}</div>
+            </div>
+            <div class="field-pair">
+                {% for field in form.visible_fields|slice:"4:" %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
             </div>
             <div class="form-actions">
                 <a href="{% if object %}{% url 'task_detail' object.pk %}{% else %}{% url 'task_list' %}{% endif %}" class="button secondary">キャンセル</a>
