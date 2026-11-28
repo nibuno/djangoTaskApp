@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block top_action %}{% endblock %}
+{% block title %}{{ label }}{% if item.pk %}を編集{% else %}を作成{% endif %}{% endblock %}
+{% block content %}
+<div class="editor">
+    <a class="back" href="{% url 'roadmap' %}">← ロードマップ</a>
+    <section class="sheet">
+        <header class="sheet-head">
+            {% if item.project %}<p>{{ item.project.name }}</p>{% endif %}
+            <h1>{{ label }}{% if item.pk %}を編集{% else %}を作成{% endif %}</h1>
+        </header>
+        <form method="post" class="editor-form">
+            {% csrf_token %}{{ form.non_field_errors }}
+            {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+            <div class="form-actions"><a class="button secondary" href="{% url 'roadmap' %}">キャンセル</a><button class="button primary">保存</button></div>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -2,47 +2,61 @@
 {% load static %}
 {% block scripts %}<script src="{% static 'tasks/board.js' %}" defer></script>{% endblock %}
 {% block content %}
-<section class="cover" aria-labelledby="board-title">
-    <div class="cover-text">
-        <div class="cover-date">{% include "task/icon.html" with name="calendar" %}{{ today|date:"Y年n月j日" }}</div>
-        <h1 id="board-title">マイタスク</h1>
-    </div>
-    <div class="cover-art" aria-hidden="true">
-        <div class="contours"></div>
-        <div class="paper paper-back"><i></i><b></b><b></b></div>
-        <div class="paper paper-front"><i></i><b></b><b></b>{% include "task/icon.html" with name="board" %}</div>
-    </div>
-</section>
-
-<div class="toolbar">
-    <nav class="switcher" aria-label="表示形式">
-        <a href="{{ board_url }}" {% if layout == "board" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="board" %}ボード</a>
-        <a href="{{ list_url }}" {% if layout == "list" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="list" %}一覧</a>
-    </nav>
-    <form class="search-tools" method="get" action="{% url 'task_list' %}">
-        {% if layout == "list" %}<input type="hidden" name="view" value="list">{% endif %}
+<header class="page-head">
+    <div><div class="page-context">{% if search_form.cleaned_data.project %}{{ search_form.cleaned_data.project.name }}{% else %}個人用ワークスペース{% endif %}</div>
+    <h1 id="board-title">マイタスク</h1></div>
+    <span class="page-date">{% include "task/icon.html" with name="calendar" %}{{ today|date:"Y年n月j日" }}</span>
+</header>
+<form class="board-controls" method="get" action="{% url 'task_list' %}">
+    {% if layout == "list" %}<input type="hidden" name="view" value="list">{% endif %}
+    <div class="toolbar">
+        <nav class="switcher" aria-label="表示形式">
+            <a href="{{ board_url }}" {% if layout == "board" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="board" %}ボード</a>
+            <a href="{{ list_url }}" {% if layout == "list" %}aria-current="page"{% endif %}>{% include "task/icon.html" with name="list" %}一覧</a>
+        </nav>
         <div class="search-box">
-            <button type="submit" aria-label="タイトルで検索">{% include "task/icon.html" with name="search" %}</button>
-            <input type="search" name="title" aria-label="タイトルで検索" placeholder="タイトルで検索" value="{{ search_form.title.value|default_if_none:'' }}">
+            <button type="submit" aria-label="検索">{% include "task/icon.html" with name="search" %}</button>
+            <input type="search" name="title" aria-label="タイトル・#番号で検索" placeholder="タイトル・#番号で検索" value="{{ search_form.title.value|default_if_none:'' }}">
         </div>
         <details class="filter" {% if search_form.errors %}open{% endif %}>
-            <summary class="button secondary">{% include "task/icon.html" with name="filter" %}絞り込み{% if search_form.content.value or search_form.status.value or search_form.limit_date.value %}<span class="active-dot"></span>{% endif %}</summary>
+            <summary class="button secondary">{% include "task/icon.html" with name="filter" %}絞り込み</summary>
             <div class="filter-panel">
-                <label class="field">{{ search_form.content.label }}{{ search_form.content }}</label>
                 <fieldset class="status-filter"><legend>ステータス</legend>{{ search_form.status }}</fieldset>
-                <label class="field">期限（指定日まで）{{ search_form.limit_date }}</label>
-                {{ search_form.errors }}
-                <button type="submit" class="button primary">適用</button>
+                <div class="filter-fields">
+                    {% include "task/field.html" with field=search_form.project %}
+                    {% include "task/field.html" with field=search_form.milestone %}
+                    {% include "task/field.html" with field=search_form.assignee %}
+                    {% include "task/field.html" with field=search_form.priority %}
+                    {% include "task/field.html" with field=search_form.kind %}
+                    <label class="field">期限（指定日まで）{{ search_form.limit_date }}</label>
+                    {% include "task/field.html" with field=search_form.content %}
+                    {% if layout == "list" %}{% include "task/field.html" with field=search_form.sort %}{% else %}{{ search_form.sort.as_hidden }}{% endif %}
+                </div>
+                {{ search_form.non_field_errors }}{{ search_form.status.errors }}{{ search_form.limit_date.errors }}
+                <div class="filter-footer"><div class="check-filters"><label>{{ search_form.unassigned }} 担当者が未定</label><label>{{ search_form.overdue }} 期限超過</label></div><button type="submit" class="button primary">適用</button></div>
             </div>
         </details>
-    </form>
+    </div>
+</form>
+<div class="query-actions">
+    <div class="results"><strong>{{ tasks|length }}</strong> 件{% if filtered %}<a href="{% url 'task_list' %}{% if layout == 'list' %}?view=list{% endif %}">条件をクリア</a>{% endif %}</div>
+    <nav class="quick-filters" aria-label="よく使う条件">{% for label, active, url in quick_filters %}<a href="{{ url }}" {% if active %}aria-current="true"{% endif %}>{% if active %}{% include "task/icon.html" with name="check" %}{% endif %}{{ label }}</a>{% endfor %}</nav>
+    <details id="saved-searches" data-list-url="{% url 'task_list' %}" hidden>
+        <summary>{% include "task/icon.html" with name="bookmark" %}保存した検索条件</summary>
+        <div class="saved-panel"><ul></ul>
+        {% if filtered and not search_form.errors %}<form><label class="field">検索条件名<input name="name" maxlength="80" required></label><button class="button secondary">この条件を保存</button></form>{% endif %}
+        <span role="status"></span></div>
+    </details>
+    <a class="export-link" href="{% url 'task_export' %}?{{ query_string }}">{% include "task/icon.html" with name="download" %}CSV出力</a>
 </div>
-{% if filtered %}
-<div class="filter-summary">検索結果 {{ tasks|length }} 件 <a href="{% url 'task_list' %}{% if layout == 'list' %}?view=list{% endif %}">条件をクリア</a></div>
-{% endif %}
+{% if active_filters %}<div class="active-filters" aria-label="適用中の条件">
+    {% for label, value, url in active_filters %}<a href="{{ url }}" aria-label="{{ label }}の条件を解除">{{ label }}{% if value %} · {{ value }}{% endif %}<span aria-hidden="true">×</span></a>{% endfor %}
+</div>{% endif %}
+{% for message in messages %}<p class="feedback" role="status">{{ message }}</p>{% endfor %}
 <div id="board-message" class="notice" role="alert" hidden></div>
 <div id="task-workspace" data-csrf="{{ csrf_token }}">
 {% if layout == "board" %}
+    <div class="lane-picker" hidden><label for="lane-picker">表示するステータス</label><select id="lane-picker">{% for value, label, items in columns %}<option value="{{ value }}">{{ label }}（{{ items|length }}）</option>{% endfor %}</select></div>
     <div class="lanes">
     {% for value, label, items in columns %}
         <section class="lane state-{{ value }}" aria-labelledby="lane-{{ value }}">
@@ -53,29 +67,46 @@
             {% for task in items %}
                 <article class="card" data-move-url="{% url 'task_move' task.pk %}" data-id="{{ task.pk }}">
                     <span class="grip" data-grip aria-hidden="true" title="ドラッグして移動"></span>
-                    <a class="card-link" href="{% url 'task_detail' task.pk %}" draggable="false">
-                        <span class="key">#{{ task.pk }}</span>
+                    <a class="card-link" href="{% url 'task_detail' task.pk %}{% if query_string %}?board={{ query_string|urlencode:"" }}{% endif %}" draggable="false">
+                        <span class="card-id"><span class="key">#{{ task.pk }}</span><span>{{ task.get_kind_display }}</span></span>
                         <h3>{{ task.title }}</h3>
                         {% if task.content %}<p class="excerpt">{{ task.content|truncatechars:96 }}</p>{% endif %}
                         {% if task.limit_date %}<span class="due {% if task.status != 2 and task.limit_date < today %}late{% endif %}">{% include "task/icon.html" with name="calendar" %}{{ task.limit_date|date:"n/j" }}{% if task.status != 2 and task.limit_date < today %} · 期限超過{% endif %}</span>{% endif %}
                     </a>
+                    <div class="card-foot"><span class="priority priority-{{ task.priority }}">優先度 {{ task.get_priority_display }}</span>
+                        <span class="assigned">{% include "task/icon.html" with name="person" %}{{ task.assignee|default:"担当未定" }}</span>
+                        {% include "task/status_move.html" %}
+                    </div>
                 </article>
             {% empty %}
-                <div class="empty-lane"><span class="empty-cards" aria-hidden="true"></span><span>{% if filtered %}該当するタスクはありません{% else %}タスクはありません{% endif %}</span></div>
+                <div class="empty-lane"><span>{% if filtered %}該当するタスクはありません{% else %}タスクはありません{% endif %}</span></div>
             {% endfor %}
             </div>
-            <a class="add-card" href="{% url 'task_create' %}?status={{ value }}" aria-label="{{ label }}にタスクを追加">{% include "task/icon.html" with name="plus" %}タスクを追加</a>
+            <a class="add-card" href="{% url 'task_create' %}?status={{ value }}{% if create_query %}&amp;{{ create_query }}{% endif %}" aria-label="{{ label }}にタスクを追加">{% include "task/icon.html" with name="plus" %}タスクを追加</a>
         </section>
     {% endfor %}
     </div>
 {% else %}
+    <form id="bulk-form" method="post" action="{% url 'task_bulk' %}?{{ query_string }}">
+        {% csrf_token %}
+        <details class="bulk sheet" {% if bulk_form.errors %}open{% endif %}>
+            <summary>選択したタスクを一括更新 <span data-selection-count aria-live="polite"></span></summary>
+            <div class="bulk-fields">
+                {% for field in bulk_form.visible_fields|slice:"1:4" %}<div class="field">{{ field.label_tag }}{{ field }}</div>{% endfor %}
+                <label>{{ bulk_form.unassign }} {{ bulk_form.unassign.label }}</label>
+                <button type="submit" class="button primary">選択したタスクを更新</button>
+            </div>
+            {{ bulk_form.errors }}
+        </details>
+    </form>
     <div class="list-panel">
         <div class="task-table" role="table" aria-label="タスク一覧">
-            <div class="table-row table-heading" role="row"><span role="columnheader">タスク</span><span role="columnheader">ステータス</span><span role="columnheader">期限</span></div>
-            <div role="rowgroup" data-dropzone>
+            <div class="table-row table-heading" role="row"><span role="columnheader">タスク</span><span class="assignee-col" role="columnheader">担当者</span><span role="columnheader">ステータス</span><span role="columnheader">期限</span></div>
+            <div role="rowgroup" {% if not search_form.cleaned_data.sort %}data-dropzone{% endif %}>
             {% for task in tasks %}
-            <div role="row" class="table-row task-row state-{{ task.status }}" data-move-url="{% url 'task_move' task.pk %}" data-id="{{ task.pk }}">
-                <span class="row-title" role="cell"><span class="grip" data-grip aria-hidden="true" title="ドラッグして移動"></span><span class="key">#{{ task.pk }}</span><a href="{% url 'task_detail' task.pk %}" draggable="false">{{ task.title }}</a></span>
+            <div role="row" class="table-row task-row state-{{ task.status }}" {% if not search_form.cleaned_data.sort %}data-move-url="{% url 'task_move' task.pk %}" data-id="{{ task.pk }}"{% endif %}>
+                <span class="row-title" role="cell">{% if not search_form.cleaned_data.sort %}<span class="grip" data-grip aria-hidden="true" title="ドラッグして移動"></span>{% endif %}<input type="checkbox" name="tasks" form="bulk-form" value="{{ task.pk }}" aria-label="#{{ task.pk }} {{ task.title }}を選択" {% if task.pk|stringformat:"s" in bulk_form.tasks.value %}checked{% endif %}><span class="key">#{{ task.pk }}</span><a href="{% url 'task_detail' task.pk %}{% if query_string %}?board={{ query_string|urlencode:"" }}{% endif %}" draggable="false">{{ task.title }}<small class="card-facts">{{ task.get_kind_display }} · 優先度 {{ task.get_priority_display }}<span class="mobile-assignee"> · {{ task.assignee|default:"担当未定" }}</span></small></a></span>
+                <span class="assignee-col" role="cell">{{ task.assignee|default:"担当未定" }}</span>
                 <span role="cell"><span class="pill"><i class="state-mark"></i>{{ task.get_status_display }}</span></span>
                 <span role="cell" class="row-date {% if task.status != 2 and task.limit_date and task.limit_date < today %}late{% endif %}">{{ task.limit_date|date:"Y/m/d"|default:"—" }}</span>
             </div>

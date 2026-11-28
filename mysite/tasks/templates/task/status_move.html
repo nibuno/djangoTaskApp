@@ -1,0 +1,12 @@
+<details class="card-move" data-modal>
+    <summary aria-label="#{{ task.pk }} {{ task.title }}のステータスを変更" title="ステータスを変更">{% include "task/icon.html" with name="move" %}</summary>
+    <form class="dialog-content" method="post" action="{% url 'task_bulk' %}?{{ query_string }}">
+        <header class="dialog-head"><h2 data-dialog-title>ステータスを変更</h2></header>
+        <p class="dialog-copy">#{{ task.pk }} {{ task.title }}</p>
+        {% csrf_token %}<input type="hidden" name="tasks" value="{{ task.pk }}"><input type="hidden" name="return_layout" value="board">
+        <label class="field">移動先<select name="status">
+            {% for value, label in statuses %}<option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+        <div class="dialog-actions"><button type="button" class="button secondary" data-dismiss hidden>キャンセル</button><button type="submit" class="button primary">変更を保存</button></div>
+    </form>
+</details>

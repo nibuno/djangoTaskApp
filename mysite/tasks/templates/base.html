@@ -6,18 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}マイタスク{% endblock %} | タスク管理</title>
     <link rel="stylesheet" href="{% static 'tasks/workspace.css' %}">
+    <script src="{% static 'tasks/dialogs.js' %}" defer></script>
     {% block scripts %}{% endblock %}
 </head>
 <body>
+<a class="skip-link" href="#main">本文へ移動</a>
 <header class="topbar">
     <nav class="shell topbar-inner" aria-label="メインナビゲーション">
-        <a class="brand" href="{% url 'task_list' %}">
-            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>タスク管理
-        </a>
-        <span class="workspace-label">個人用ワークスペース</span>
-        {% block top_action %}<a class="button primary top-action" href="{% url 'task_create' %}">{% include "task/icon.html" with name="plus" %}タスクを作成</a>{% endblock %}
+        <a class="brand" href="{% url 'task_list' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>タスク管理</a>
+        <div class="main-nav">
+            <a href="{% url 'task_list' %}" {% if request.resolver_match.url_name == 'task_list' %}aria-current="page"{% elif not planning_nav and request.resolver_match.url_name != 'roadmap' %}aria-current="location"{% endif %}>{% include "task/icon.html" with name="board" %}マイタスク</a>
+            <a href="{% url 'roadmap' %}" {% if request.resolver_match.url_name == 'roadmap' %}aria-current="page"{% elif planning_nav %}aria-current="location"{% endif %}>{% include "task/icon.html" with name="roadmap" %}ロードマップ</a>
+        </div>
+        {% block top_action %}{% url 'task_create' as default_create_url %}<a class="button top-action" href="{{ create_url|default:default_create_url }}">{% include "task/icon.html" with name="plus" %}タスクを作成</a>{% endblock %}
     </nav>
 </header>
-<main class="shell main">{% block content %}{% endblock %}</main>
+<main class="shell main" id="main" tabindex="-1">{% block content %}{% endblock %}</main>
 </body>
 </html>
